@@ -12,7 +12,7 @@
     "lint": "eslint && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "postinstall": "prisma generate",
+    "postinstall": "node scripts/postinstall.mjs",
     "db:migrate": "prisma migrate dev",
     "test": "vitest run",
     "api:types": "openapi-typescript docs/openapi.yaml -o src/lib/api/schema.d.ts",
