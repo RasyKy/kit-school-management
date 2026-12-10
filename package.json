@@ -15,7 +15,10 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "test": "vitest run",
-    "api:types": "openapi-typescript docs/openapi.yaml -o src/lib/api/schema.d.ts"
+    "api:types": "openapi-typescript docs/openapi.yaml -o src/lib/api/schema.d.ts",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
