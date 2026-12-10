@@ -1,0 +1,26 @@
+# Lead only: local Postgres for development, and the showcase / handover deploy.
+# Teammates use Neon or a native PostgreSQL 17 and never need this file.
+#   docker compose up -d db        local Postgres (databases kit_dev and kit_test)
+#   docker compose up --build      full app + database (showcase)
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kit
+      POSTGRES_PASSWORD: kit
+      POSTGRES_DB: postgres
+    ports:
+      # Set DB_PORT in .env when something else already uses 5432.
+      - '${DB_PORT:-5432}:5432'
+    volumes:
+      - kit-db-data:/var/lib/postgresql/data
+      - ./docker/db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kit -d kit_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kit-db-data:
