@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { POST } from '@/app/api/auth/[...all]/route';
-import { throttleKey } from '@/lib/auth-throttle';
+import { throttleKey } from '@/lib/auth-throttle-rules';
 import { db } from '@/lib/db';
 import { createUserWithPassword, TEST_PASSWORD } from '../../tests/auth-helpers';
 import { resetDb } from '../../tests/factories';

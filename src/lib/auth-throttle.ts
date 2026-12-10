@@ -1,24 +1,10 @@
+import { isBlocked, throttleKey, WINDOW_MS } from '@/lib/auth-throttle-rules';
 import { db } from '@/lib/db';
 
 // Per-email sign-in lockout (PRT-01, docs/auth.md section 1): the 6th failed attempt within
 // 15 minutes is blocked. The counter lives in the LoginThrottle table, keyed by lower-cased email.
 // It counts unknown emails too, so the response never reveals whether an account exists.
-
-export const MAX_FAILURES = 5;
-export const WINDOW_MS = 15 * 60 * 1000;
-
-export type ThrottleRow = { failedCount: number; windowStart: Date };
-
-export function throttleKey(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-/** Blocked once there are 5 failures and the first of them is less than 15 minutes old. */
-export function isBlocked(row: ThrottleRow | null, now: Date = new Date()): boolean {
-  if (!row) return false;
-  const windowExpired = now.getTime() - row.windowStart.getTime() >= WINDOW_MS;
-  return !windowExpired && row.failedCount >= MAX_FAILURES;
-}
+// The rules (limits, window, key) are in auth-throttle-rules.ts.
 
 export async function isLoginBlocked(email: string, now: Date = new Date()): Promise<boolean> {
   const row = await db.loginThrottle.findUnique({ where: { key: throttleKey(email) } });

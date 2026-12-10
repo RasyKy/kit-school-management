@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FAILURES, WINDOW_MS, isBlocked, throttleKey } from '@/lib/auth-throttle';
+import { MAX_FAILURES, WINDOW_MS, isBlocked, throttleKey } from '@/lib/auth-throttle-rules';
 
 const now = new Date('2026-12-14T08:00:00.000Z');
 const ago = (ms: number) => new Date(now.getTime() - ms);
