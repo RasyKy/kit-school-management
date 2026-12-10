@@ -1,0 +1,2192 @@
+openapi: 3.1.0
+info:
+  title: KIT School System API
+  version: 1.0.0
+  summary: Frozen REST contract for the KIT School System (SRS section 6).
+  description: |
+    FROZEN CONTRACT v1.0 (2026-12-09). Changes need a PR reviewed by the team lead.
+
+    Conventions (SRS 6.1)
+    - Auth: Better Auth session cookie. 401 = no session, 403 = missing permission or not owner.
+    - Success: `{ "data": ... }`; 201 on create; lists add `page`, `pageSize`, `total`.
+    - Errors: `{ "error": { "code", "message", "details"? } }`.
+    - Dates `YYYY-MM-DD`, times `HH:mm` (stored as minutes since midnight), timestamps ISO 8601 UTC.
+      UI shows Asia/Phnom_Penh. dayOfWeek is ISO (1 = Monday).
+    - IDs are cuid strings. camelCase JSON, plural nouns in paths.
+    - Every operation lists `x-permission` (checked with requirePermission, see docs/auth.md)
+      and `x-requirements` (SRS IDs). Row-level ownership checks are noted in descriptions.
+    - Request bodies are validated with Zod; unknown fields are rejected (400 VALIDATION).
+
+    Stretch endpoints (not frozen, outline only): GET/PUT /sessions/{id}/attendance?date=,
+    GET /attendance/me, GET/POST /sections/{id}/grades, POST /sections/{id}/grades/publish,
+    GET /grades/me, POST /ai/feedback-summary, POST /ai/chat.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: auth
+    description: Better Auth sign-in and sign-out (served under /api/auth)
+  - name: me
+    description: Current user
+  - name: users
+    description: User administration (PRT-05)
+  - name: dashboard
+    description: Role dashboards (PRT-04)
+  - name: announcements
+    description: Announcements (PRT-06 to 08)
+  - name: terms
+    description: Academic terms (SCH-01)
+  - name: cohorts
+    description: Student cohorts
+  - name: rooms
+    description: Rooms and availability (SCH-02, SCH-09)
+  - name: courses
+    description: Course catalog (SCH-03)
+  - name: sections
+    description: Sections and enrollment (SCH-03)
+  - name: sessions
+    description: Weekly class sessions and conflict check (SCH-04 to 06)
+  - name: timetable
+    description: Timetables and conflict report (SCH-07 to 11)
+  - name: feedback
+    description: Anonymous class feedback (FBK)
+  - name: audit
+    description: Admin audit log (PRT-11)
+  - name: health
+    description: Health check (NFR-16)
+
+paths:
+  # ---------------------------------------------------------------- auth (Better Auth native routes)
+  /sign-in/email:
+    servers:
+      - url: /api/auth
+    post:
+      tags: [auth]
+      operationId: signIn
+      summary: Sign in with email and password (Better Auth)
+      description: |
+        Handled by Better Auth. Generic error on bad credentials. A hook blocks inactive users
+        and the 6th failed attempt per email in 15 minutes (429).
+      security: []
+      x-permission: public
+      x-requirements: [PRT-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Signed in. Sets the session cookie.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /sign-out:
+    servers:
+      - url: /api/auth
+    post:
+      tags: [auth]
+      operationId: signOut
+      summary: Sign out (deletes the session row)
+      x-permission: authenticated
+      x-requirements: [PRT-02]
+      responses:
+        '200': { description: Signed out. Cookie cleared. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /health:
+    servers:
+      - url: /api
+    get:
+      tags: [health]
+      operationId: health
+      summary: Liveness and DB status for Docker health check
+      security: []
+      x-permission: public
+      x-requirements: [NFR-16]
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, db]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  db: { type: string, enum: [ok] }
+        '503': { description: Database unreachable }
+
+  # ---------------------------------------------------------------- me
+  /me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: Current user profile
+      x-permission: authenticated
+      x-requirements: [PRT-03, PRT-09]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /me/password:
+    post:
+      tags: [me]
+      operationId: changeMyPassword
+      summary: Change own password (clears mustChangePassword, revokes other sessions)
+      x-permission: authenticated
+      x-requirements: [PRT-03, PRT-09]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '204': { description: Changed }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ---------------------------------------------------------------- dashboard
+  /dashboard:
+    get:
+      tags: [dashboard]
+      operationId: getDashboard
+      summary: Role-specific dashboard payload
+      description: Shape depends on the caller's permissions. Teacher feedback block is omitted without feedback.view_own.
+      x-permission: authenticated
+      x-requirements: [PRT-04, FBK-03, FBK-12]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/StudentDashboard'
+                      - $ref: '#/components/schemas/TeacherDashboard'
+                      - $ref: '#/components/schemas/AdminDashboard'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ---------------------------------------------------------------- users
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: List users
+      x-permission: users.manage
+      x-requirements: [PRT-05]
+      parameters:
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { name: cohortId, in: query, schema: { type: string } }
+        - { name: isActive, in: query, schema: { type: boolean } }
+        - { name: q, in: query, description: 'Search name, email or studentCode', schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/User' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Create a user with a temporary password (mustChangePassword = true)
+      x-permission: users.manage
+      x-requirements: [PRT-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201':
+          description: Created. temporaryPassword is shown once and never stored in plain text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [user, temporaryPassword]
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+                      temporaryPassword: { type: string }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Get a user
+      x-permission: users.manage
+      x-requirements: [PRT-05]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Edit, change role, or deactivate (isActive false also deletes the user's sessions)
+      x-permission: users.manage
+      x-requirements: [PRT-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{id}/reset-password:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [users]
+      operationId: resetUserPassword
+      summary: Issue a new temporary password, set mustChangePassword, revoke sessions
+      x-permission: users.manage
+      x-requirements: [PRT-05]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [temporaryPassword]
+                    properties:
+                      temporaryPassword: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/import:
+    post:
+      tags: [users]
+      operationId: importUsers
+      summary: CSV import. Columns name,email,role,studentCode,cohort (cohort = Cohort.name)
+      description: Valid rows are created; invalid or duplicate rows are reported and skipped. Max 2,000 rows.
+      x-permission: users.manage
+      x-requirements: [PRT-05]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: text/csv }
+      responses:
+        '200':
+          description: Import report
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ImportReport' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- announcements
+  /announcements:
+    get:
+      tags: [announcements]
+      operationId: listAnnouncements
+      summary: Announcements visible to the caller, pinned first then newest; expired hidden
+      x-permission: announcements.read
+      x-requirements: [PRT-07]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Announcement' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [announcements]
+      operationId: createAnnouncement
+      summary: Post an announcement
+      description: |
+        audience ALL, ROLE_STUDENT, ROLE_TEACHER, COHORT need announcements.post_all.
+        audience SECTION needs announcements.post_section and (caller teaches the section or has announcements.post_all).
+      x-permission: announcements.post_section | announcements.post_all
+      x-requirements: [PRT-06]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnnouncementCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Announcement' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /announcements/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [announcements]
+      operationId: getAnnouncement
+      summary: Get an announcement
+      description: 404 (not 403) when the caller is not in the audience, to avoid leaking existence.
+      x-permission: announcements.read
+      x-requirements: [PRT-07]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Announcement' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [announcements]
+      operationId: updateAnnouncement
+      summary: Edit an announcement
+      description: Author, or caller with announcements.post_all. Same audience rules as create.
+      x-permission: announcements.post_section | announcements.post_all
+      x-requirements: [PRT-08]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnnouncementUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Announcement' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [announcements]
+      operationId: deleteAnnouncement
+      summary: Delete an announcement
+      description: Author, or caller with announcements.post_all.
+      x-permission: announcements.post_section | announcements.post_all
+      x-requirements: [PRT-08]
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- terms
+  /terms:
+    get:
+      tags: [terms]
+      operationId: listTerms
+      summary: List terms
+      x-permission: authenticated
+      x-requirements: [SCH-01]
+      responses:
+        '200':
+          description: OK, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Term' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [terms]
+      operationId: createTerm
+      summary: Create a term
+      description: isCurrent true unsets the flag on every other term in the same transaction.
+      x-permission: schedule.manage
+      x-requirements: [SCH-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TermInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Term' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /terms/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [terms]
+      operationId: updateTerm
+      summary: Edit a term
+      x-permission: schedule.manage
+      x-requirements: [SCH-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TermUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Term' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- cohorts
+  /cohorts:
+    get:
+      tags: [cohorts]
+      operationId: listCohorts
+      summary: List cohorts
+      x-permission: authenticated
+      x-requirements: [SCH-03, PRT-06]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Cohort' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [cohorts]
+      operationId: createCohort
+      summary: Create a cohort
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CohortInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Cohort' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cohorts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [cohorts]
+      operationId: updateCohort
+      summary: Edit a cohort
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CohortUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Cohort' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- rooms
+  /rooms:
+    get:
+      tags: [rooms]
+      operationId: listRooms
+      summary: List rooms
+      x-permission: timetable.view_rooms
+      x-requirements: [SCH-02, SCH-09]
+      parameters:
+        - { name: isActive, in: query, schema: { type: boolean } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/RoomType' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Room' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [rooms]
+      operationId: createRoom
+      summary: Create a room
+      x-permission: schedule.manage
+      x-requirements: [SCH-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoomInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /rooms/available:
+    get:
+      tags: [rooms]
+      operationId: findAvailableRooms
+      summary: Active rooms free for the whole slot in the current (or given) term
+      x-permission: schedule.manage
+      x-requirements: [SCH-09]
+      parameters:
+        - { name: day, in: query, required: true, schema: { $ref: '#/components/schemas/DayOfWeek' } }
+        - { name: start, in: query, required: true, schema: { $ref: '#/components/schemas/Time' } }
+        - { name: end, in: query, required: true, schema: { $ref: '#/components/schemas/Time' } }
+        - { name: minCapacity, in: query, schema: { type: integer, minimum: 1 } }
+        - $ref: '#/components/parameters/TermId'
+      responses:
+        '200':
+          description: OK, ordered by capacity ascending
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Room' } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rooms/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [rooms]
+      operationId: updateRoom
+      summary: Edit or deactivate a room
+      description: Rooms with sessions cannot be deleted, only set isActive false.
+      x-permission: schedule.manage
+      x-requirements: [SCH-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoomUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- courses
+  /courses:
+    get:
+      tags: [courses]
+      operationId: listCourses
+      summary: List courses
+      x-permission: authenticated
+      x-requirements: [SCH-03]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Course' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [courses]
+      operationId: createCourse
+      summary: Create a course
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CourseInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Course' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /courses/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [courses]
+      operationId: updateCourse
+      summary: Edit a course
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CourseUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Course' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- sections
+  /sections:
+    get:
+      tags: [sections]
+      operationId: listSections
+      summary: List sections
+      description: Callers without timetable.view_all only see sections they teach.
+      x-permission: timetable.view_own
+      x-requirements: [SCH-03]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+        - { name: teacherId, in: query, schema: { type: string } }
+        - { name: courseId, in: query, schema: { type: string } }
+        - { name: cohortId, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Section' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [sections]
+      operationId: createSection
+      summary: Create a section
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SectionInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Section' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /sections/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [sections]
+      operationId: getSection
+      summary: Get a section with sessions and students
+      description: Section with sessions and enrolled students. Teacher owner or timetable.view_all.
+      x-permission: timetable.view_own
+      x-requirements: [SCH-03]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/SectionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [sections]
+      operationId: updateSection
+      summary: Edit a section
+      description: Changing teacherId or cohortId re-runs the conflict check for all its sessions (409 on clash).
+      x-permission: schedule.manage
+      x-requirements: [SCH-03, SCH-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SectionUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Section' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ScheduleConflict' }
+  /sections/{id}/enrollments:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [sections]
+      operationId: enrollStudents
+      summary: Enroll by student IDs or by whole cohort; existing enrollments are skipped
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [studentIds]
+                  properties:
+                    studentIds: { type: array, minItems: 1, maxItems: 500, items: { type: string } }
+                - type: object
+                  additionalProperties: false
+                  required: [cohortId]
+                  properties:
+                    cohortId: { type: string }
+      responses:
+        '200':
+          description: OK. warnings lists capacity problems (SCH-06).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [added, skipped, warnings]
+                    properties:
+                      added: { type: integer }
+                      skipped: { type: integer }
+                      warnings: { type: array, items: { $ref: '#/components/schemas/CapacityWarning' } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sections/{id}/enrollments/{studentId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - { name: studentId, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [sections]
+      operationId: unenrollStudent
+      summary: Remove a student from a section
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      responses:
+        '204': { description: Removed }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sections/{id}/sessions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [sessions]
+      operationId: createSession
+      summary: Add a weekly session; conflict-checked in a serializable transaction
+      x-permission: schedule.manage
+      x-requirements: [SCH-04, SCH-05, SCH-06]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionInput' }
+      responses:
+        '201':
+          description: Created. warnings is non-empty when enrolled count exceeds room capacity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [session, warnings]
+                    properties:
+                      session: { $ref: '#/components/schemas/ClassSession' }
+                      warnings: { type: array, items: { $ref: '#/components/schemas/CapacityWarning' } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ScheduleConflict' }
+
+  # ---------------------------------------------------------------- sessions
+  /sessions/check:
+    post:
+      tags: [sessions]
+      operationId: checkSession
+      summary: Dry-run conflict check for the session form (no write)
+      x-permission: schedule.manage
+      x-requirements: [SCH-05, SCH-06]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SessionInput'
+                - type: object
+                  required: [sectionId]
+                  properties:
+                    sectionId: { type: string }
+                    excludeSessionId: { type: string, description: Set when editing an existing session }
+      responses:
+        '200':
+          description: Result (conflicts empty means it can be saved)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [conflicts, warnings]
+                    properties:
+                      conflicts: { type: array, items: { $ref: '#/components/schemas/Conflict' } }
+                      warnings: { type: array, items: { $ref: '#/components/schemas/CapacityWarning' } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sessions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [sessions]
+      operationId: updateSession
+      summary: Edit a session
+      description: Re-runs the conflict check (excluding itself).
+      x-permission: schedule.manage
+      x-requirements: [SCH-04, SCH-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [session, warnings]
+                    properties:
+                      session: { $ref: '#/components/schemas/ClassSession' }
+                      warnings: { type: array, items: { $ref: '#/components/schemas/CapacityWarning' } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ScheduleConflict' }
+    delete:
+      tags: [sessions]
+      operationId: deleteSession
+      summary: Delete a session
+      x-permission: schedule.manage
+      x-requirements: [SCH-04]
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- timetable
+  /timetable/me:
+    get:
+      tags: [timetable]
+      operationId: getMyTimetable
+      summary: Student (enrolled) or teacher (teaching) weekly timetable
+      x-permission: timetable.view_own
+      x-requirements: [SCH-07, SCH-08, SCH-11]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+        - $ref: '#/components/parameters/TimetableFormat'
+      responses:
+        '200': { $ref: '#/components/responses/Timetable' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /timetable/rooms/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [timetable]
+      operationId: getRoomTimetable
+      summary: Get a room timetable
+      x-permission: timetable.view_rooms
+      x-requirements: [SCH-09, SCH-11]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+        - $ref: '#/components/parameters/TimetableFormat'
+      responses:
+        '200': { $ref: '#/components/responses/Timetable' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timetable/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [timetable]
+      operationId: getUserTimetable
+      summary: Get any user timetable
+      x-permission: timetable.view_all
+      x-requirements: [SCH-07, SCH-08, SCH-11]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+        - $ref: '#/components/parameters/TimetableFormat'
+      responses:
+        '200': { $ref: '#/components/responses/Timetable' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /conflicts:
+    get:
+      tags: [timetable]
+      operationId: listConflicts
+      summary: Every current conflict and capacity warning in a term
+      x-permission: schedule.manage
+      x-requirements: [SCH-06, SCH-10]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [conflicts, capacityWarnings]
+                    properties:
+                      conflicts:
+                        type: array
+                        items:
+                          type: object
+                          required: [type, sessionA, sessionB]
+                          properties:
+                            type: { $ref: '#/components/schemas/ConflictType' }
+                            sessionA: { $ref: '#/components/schemas/TimetableEntry' }
+                            sessionB: { $ref: '#/components/schemas/TimetableEntry' }
+                      capacityWarnings: { type: array, items: { $ref: '#/components/schemas/CapacityWarning' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- feedback
+  /feedback/template:
+    get:
+      tags: [feedback]
+      operationId: getFeedbackTemplate
+      summary: Get the feedback template
+      x-permission: feedback.manage
+      x-requirements: [FBK-01]
+      responses:
+        '200': { $ref: '#/components/responses/Template' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [feedback]
+      operationId: replaceFeedbackTemplate
+      summary: Replace the template questions (order = array index). Existing forms are not changed.
+      x-permission: feedback.manage
+      x-requirements: [FBK-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [questions]
+              properties:
+                questions:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { $ref: '#/components/schemas/QuestionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Template' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /feedback/forms:
+    get:
+      tags: [feedback]
+      operationId: listFeedbackForms
+      summary: List feedback forms
+      x-permission: feedback.manage
+      x-requirements: [FBK-02]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+        - { name: sectionId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [scheduled, open, closed] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/FeedbackFormSummary' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [feedback]
+      operationId: openFeedbackForms
+      summary: Open forms (copy of the template) for chosen sections or ALL sections of a term
+      description: Sections that already have a form overlapping the window are skipped.
+      x-permission: feedback.manage
+      x-requirements: [FBK-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [termId, sectionIds, opensAt, closesAt]
+              properties:
+                termId: { type: string }
+                sectionIds:
+                  oneOf:
+                    - { type: array, minItems: 1, items: { type: string } }
+                    - { type: string, const: ALL }
+                title: { type: string, maxLength: 120, default: End of term feedback }
+                opensAt: { type: string, format: date-time }
+                closesAt: { type: string, format: date-time }
+                minResponsesToShow: { type: integer, minimum: 3, default: 5 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [created, skipped]
+                    properties:
+                      created: { type: integer }
+                      skipped: { type: integer }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /feedback/forms/pending:
+    get:
+      tags: [feedback]
+      operationId: listPendingFeedbackForms
+      summary: Open forms for the caller's enrolled sections that the caller has not submitted
+      x-permission: feedback.submit
+      x-requirements: [FBK-03, FBK-12]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/FeedbackFormSummary' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /feedback/forms/mine:
+    get:
+      tags: [feedback]
+      operationId: listMyFeedbackForms
+      summary: Forms for sections the caller teaches, with counts
+      x-permission: feedback.view_own
+      x-requirements: [FBK-07, FBK-08]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/FeedbackFormSummary' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /feedback/forms/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [feedback]
+      operationId: getFeedbackForm
+      summary: Get a feedback form with questions
+      description: |
+        Allowed when: feedback.submit and enrolled in the section; or feedback.view_own and teaches it;
+        or feedback.manage. Otherwise 403.
+      x-permission: feedback.submit | feedback.view_own | feedback.manage
+      x-requirements: [FBK-04, FBK-06]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/FeedbackForm' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [feedback]
+      operationId: updateFeedbackForm
+      summary: Change window or title. Questions are locked once the form has a response.
+      x-permission: feedback.manage
+      x-requirements: [FBK-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                title: { type: string, maxLength: 120 }
+                opensAt: { type: string, format: date-time }
+                closesAt: { type: string, format: date-time }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/FeedbackForm' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /feedback/forms/{id}/responses:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [feedback]
+      operationId: submitFeedback
+      summary: Submit anonymously
+      description: |
+        Creates FeedbackSubmission (receipt) and FeedbackResponse + answers in ONE transaction with no
+        shared id. Stores dates only. Request body is never logged. Returns no response id.
+        403 if not enrolled or outside opensAt..closesAt. 409 if already submitted.
+      x-permission: feedback.submit
+      x-requirements: [FBK-04, FBK-05, FBK-06, NFR-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [answers]
+              properties:
+                answers:
+                  type: array
+                  minItems: 1
+                  items: { $ref: '#/components/schemas/AnswerInput' }
+      responses:
+        '201':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ok]
+                    properties:
+                      ok: { type: boolean, const: true }
+        '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /feedback/forms/{id}/results:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [feedback]
+      operationId: getFeedbackResults
+      summary: Get aggregated results for a form
+      description: |
+        feedback.view, or feedback.view_own and the caller teaches the section (else 403).
+        When responseCount < minResponsesToShow, visible = false and questions carry no
+        average, distribution, yesCount or texts. Texts are shuffled on every request.
+      x-permission: feedback.view | feedback.view_own
+      x-requirements: [FBK-07, FBK-08, FBK-09]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/FeedbackResults' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /feedback/overview:
+    get:
+      tags: [feedback]
+      operationId: getFeedbackOverview
+      summary: Term table of sections with response rate and overall average
+      description: overallAvg is null for forms below threshold. Sorting and filtering are server-side.
+      x-permission: feedback.view
+      x-requirements: [FBK-09]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+        - { name: teacherId, in: query, schema: { type: string } }
+        - { name: courseId, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [course, teacher, responseRate, overallAvg], default: course } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: asc } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/FeedbackOverviewRow' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /feedback/trend:
+    get:
+      tags: [feedback]
+      operationId: getFeedbackTrend
+      summary: Overall average per term (P1)
+      description: feedback.view for any teacher or section; feedback.view_own only with teacherId = caller.
+      x-permission: feedback.view | feedback.view_own
+      x-requirements: [FBK-10]
+      parameters:
+        - { name: teacherId, in: query, schema: { type: string } }
+        - { name: courseId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK, oldest term first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [termId, termName, overallAvg, responseCount]
+                      properties:
+                        termId: { type: string }
+                        termName: { type: string }
+                        overallAvg: { type: [number, 'null'] }
+                        responseCount: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /feedback/export:
+    get:
+      tags: [feedback]
+      operationId: exportFeedback
+      summary: CSV of aggregates per section and question (no per-response rows; below-threshold forms omitted)
+      x-permission: feedback.view
+      x-requirements: [FBK-11]
+      parameters:
+        - $ref: '#/components/parameters/TermId'
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- audit
+  /audit-log:
+    get:
+      tags: [audit]
+      operationId: listAuditLog
+      summary: List audit log entries
+      x-permission: audit.view
+      x-requirements: [PRT-11]
+      parameters:
+        - { name: actorId, in: query, schema: { type: string } }
+        - { name: targetType, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: HttpOnly, Secure (in production), SameSite=Lax. Name gets a __Secure- prefix over HTTPS.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    TermId:
+      name: termId
+      in: query
+      description: Defaults to the current term
+      schema: { type: string }
+    TimetableFormat:
+      name: format
+      in: query
+      description: ics returns a text/calendar file (SCH-11)
+      schema: { type: string, enum: [json, ics], default: json }
+
+  responses:
+    Validation:
+      description: Invalid input (VALIDATION). details.fieldErrors maps field to messages.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthenticated:
+      description: No valid session (UNAUTHENTICATED)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Missing permission or not owner (FORBIDDEN)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found (NOT_FOUND)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Duplicate or state conflict (CONFLICT), e.g. "Already submitted", email taken
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ScheduleConflict:
+      description: Session clashes (CONFLICT). details.conflicts lists every clash.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ScheduleConflictError' }
+          example:
+            error:
+              code: CONFLICT
+              message: Room B201 is booked by SE301-A, Mon 09:00-10:30
+              details:
+                conflicts:
+                  - { type: ROOM, withSessionId: clx1abc, section: SE301-A, day: 1, start: '09:00', end: '10:30', room: B201 }
+    RateLimited:
+      description: Too many attempts (RATE_LIMITED)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Timetable:
+      description: Weekly timetable (or .ics when format=ics)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [termId, sessions]
+                properties:
+                  termId: { type: string }
+                  sessions: { type: array, items: { $ref: '#/components/schemas/TimetableEntry' } }
+        text/calendar:
+          schema: { type: string }
+    Template:
+      description: Template
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [id, questions]
+                properties:
+                  id: { type: string }
+                  questions: { type: array, items: { $ref: '#/components/schemas/Question' } }
+
+  schemas:
+    # ---- primitives
+    Date:
+      type: string
+      format: date
+      examples: ['2027-01-15']
+    Time:
+      type: string
+      pattern: '^([01][0-9]|2[0-3]):(00|15|30|45)$'
+      description: HH:mm on a 15-minute grid
+      examples: ['09:30']
+    DayOfWeek:
+      type: integer
+      minimum: 1
+      maximum: 7
+      description: ISO weekday, 1 = Monday
+    Role:
+      type: string
+      enum: [STUDENT, TEACHER, ADMIN]
+    RoomType:
+      type: string
+      enum: [LECTURE, LAB, OTHER]
+    Audience:
+      type: string
+      enum: [ALL, ROLE_STUDENT, ROLE_TEACHER, COHORT, SECTION]
+    QuestionType:
+      type: string
+      enum: [RATING_1_5, TEXT, YES_NO]
+    ConflictType:
+      type: string
+      enum: [ROOM, TEACHER, COHORT, STUDENT]
+    Permission:
+      type: string
+      enum:
+        - announcements.read
+        - announcements.post_section
+        - announcements.post_all
+        - timetable.view_own
+        - timetable.view_rooms
+        - timetable.view_all
+        - schedule.manage
+        - feedback.submit
+        - feedback.view_own
+        - feedback.manage
+        - feedback.view
+        - users.manage
+        - audit.view
+
+    # ---- envelopes
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, INTERNAL]
+            message: { type: string }
+            details: { type: object }
+    ScheduleConflictError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string, const: CONFLICT }
+            message: { type: string }
+            details:
+              type: object
+              required: [conflicts]
+              properties:
+                conflicts: { type: array, items: { $ref: '#/components/schemas/Conflict' } }
+    PageMeta:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+
+    # ---- refs used inside other objects
+    Ref:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    SectionRef:
+      type: object
+      required: [id, code, courseTitle]
+      properties:
+        id: { type: string }
+        code: { type: string, description: 'course.code + "-" + label, e.g. SE301-A' }
+        courseTitle: { type: string }
+
+    # ---- users
+    Me:
+      type: object
+      required: [id, name, email, role, permissions, mustChangePassword, cohort]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        permissions:
+          type: array
+          description: Effective permissions; the UI uses these to show menus (never as the only check)
+          items: { $ref: '#/components/schemas/Permission' }
+        studentCode: { type: [string, 'null'] }
+        mustChangePassword: { type: boolean }
+        cohort:
+          oneOf:
+            - $ref: '#/components/schemas/Ref'
+            - type: 'null'
+    User:
+      type: object
+      required: [id, name, email, role, isActive, mustChangePassword, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        studentCode: { type: [string, 'null'] }
+        cohortId: { type: [string, 'null'] }
+        isActive: { type: boolean }
+        mustChangePassword: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    UserCreate:
+      type: object
+      additionalProperties: false
+      required: [name, email, role]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        studentCode: { type: string, maxLength: 20, description: Required when role = STUDENT }
+        cohortId: { type: string, description: Students only }
+    UserUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        role: { $ref: '#/components/schemas/Role' }
+        studentCode: { type: [string, 'null'] }
+        cohortId: { type: [string, 'null'] }
+        isActive: { type: boolean }
+    ImportReport:
+      type: object
+      required: [created, skipped, errors]
+      properties:
+        created: { type: integer }
+        skipped: { type: integer }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [row, message]
+            properties:
+              row: { type: integer, description: 1-based data row (header excluded) }
+              message: { type: string }
+
+    # ---- dashboard
+    StudentDashboard:
+      type: object
+      required: [kind, todayClasses, announcements, pendingForms]
+      properties:
+        kind: { const: student }
+        todayClasses: { type: array, items: { $ref: '#/components/schemas/TimetableEntry' } }
+        announcements: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Announcement' } }
+        pendingForms: { type: array, items: { $ref: '#/components/schemas/FeedbackFormSummary' } }
+    TeacherDashboard:
+      type: object
+      required: [kind, todayClasses, announcements]
+      properties:
+        kind: { const: teacher }
+        todayClasses: { type: array, items: { $ref: '#/components/schemas/TimetableEntry' } }
+        announcements: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Announcement' } }
+        feedbackStatus:
+          description: Present only with feedback.view_own
+          type: array
+          items: { $ref: '#/components/schemas/FeedbackFormSummary' }
+    AdminDashboard:
+      type: object
+      required: [kind, counts, conflictCount, capacityWarningCount, openForms]
+      properties:
+        kind: { const: admin }
+        counts:
+          type: object
+          required: [users, rooms, sections]
+          properties:
+            users: { type: integer }
+            rooms: { type: integer }
+            sections: { type: integer }
+        conflictCount: { type: integer }
+        capacityWarningCount: { type: integer }
+        openForms: { type: integer }
+
+    # ---- announcements
+    Announcement:
+      type: object
+      required: [id, title, body, audience, pinned, publishedAt, author]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        body: { type: string, description: 'Markdown, rendered sanitised' }
+        audience: { $ref: '#/components/schemas/Audience' }
+        cohortId: { type: [string, 'null'] }
+        sectionId: { type: [string, 'null'] }
+        pinned: { type: boolean }
+        publishedAt: { type: string, format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        author: { $ref: '#/components/schemas/Ref' }
+    AnnouncementCreate:
+      type: object
+      additionalProperties: false
+      required: [title, body, audience]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        audience: { $ref: '#/components/schemas/Audience' }
+        cohortId: { type: string, description: Required iff audience = COHORT }
+        sectionId: { type: string, description: Required iff audience = SECTION }
+        pinned: { type: boolean, default: false }
+        expiresAt: { type: string, format: date-time }
+    AnnouncementUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        audience: { $ref: '#/components/schemas/Audience' }
+        cohortId: { type: [string, 'null'] }
+        sectionId: { type: [string, 'null'] }
+        pinned: { type: boolean }
+        expiresAt: { type: [string, 'null'], format: date-time }
+
+    # ---- schedule entities
+    Term:
+      type: object
+      required: [id, name, startDate, endDate, isCurrent]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        startDate: { $ref: '#/components/schemas/Date' }
+        endDate: { $ref: '#/components/schemas/Date' }
+        isCurrent: { type: boolean }
+    TermInput:
+      type: object
+      additionalProperties: false
+      required: [name, startDate, endDate]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        startDate: { $ref: '#/components/schemas/Date' }
+        endDate: { $ref: '#/components/schemas/Date' }
+        isCurrent: { type: boolean, default: false }
+    TermUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        startDate: { $ref: '#/components/schemas/Date' }
+        endDate: { $ref: '#/components/schemas/Date' }
+        isCurrent: { type: boolean }
+    Cohort:
+      type: object
+      required: [id, name, programme, year, memberCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        programme: { type: string }
+        year: { type: integer }
+        memberCount: { type: integer }
+    CohortInput:
+      type: object
+      additionalProperties: false
+      required: [name, programme, year]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        programme: { type: string, minLength: 1, maxLength: 80 }
+        year: { type: integer, minimum: 1, maximum: 6 }
+    CohortUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        programme: { type: string, minLength: 1, maxLength: 80 }
+        year: { type: integer, minimum: 1, maximum: 6 }
+    Room:
+      type: object
+      required: [id, code, building, capacity, type, isActive]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        building: { type: string }
+        capacity: { type: integer }
+        type: { $ref: '#/components/schemas/RoomType' }
+        isActive: { type: boolean }
+    RoomInput:
+      type: object
+      additionalProperties: false
+      required: [code, building, capacity]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        building: { type: string, minLength: 1, maxLength: 60 }
+        capacity: { type: integer, minimum: 1, maximum: 1000 }
+        type: { $ref: '#/components/schemas/RoomType' }
+    RoomUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        building: { type: string, minLength: 1, maxLength: 60 }
+        capacity: { type: integer, minimum: 1, maximum: 1000 }
+        type: { $ref: '#/components/schemas/RoomType' }
+        isActive: { type: boolean }
+    Course:
+      type: object
+      required: [id, code, title, credits]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        title: { type: string }
+        credits: { type: integer }
+    CourseInput:
+      type: object
+      additionalProperties: false
+      required: [code, title, credits]
+      properties:
+        code: { type: string, pattern: '^[A-Z]{2,5}[0-9]{3}$', examples: [SE301] }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        credits: { type: integer, minimum: 0, maximum: 10 }
+    CourseUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        code: { type: string, pattern: '^[A-Z]{2,5}[0-9]{3}$' }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        credits: { type: integer, minimum: 0, maximum: 10 }
+    Section:
+      type: object
+      required: [id, code, label, capacity, enrolledCount, course, termId, teacher, cohort]
+      properties:
+        id: { type: string }
+        code: { type: string, examples: [SE301-A] }
+        label: { type: string }
+        capacity: { type: integer }
+        enrolledCount: { type: integer }
+        course: { $ref: '#/components/schemas/Course' }
+        termId: { type: string }
+        teacher: { $ref: '#/components/schemas/Ref' }
+        cohort:
+          oneOf:
+            - $ref: '#/components/schemas/Ref'
+            - type: 'null'
+    SectionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Section'
+        - type: object
+          required: [sessions, students]
+          properties:
+            sessions: { type: array, items: { $ref: '#/components/schemas/ClassSession' } }
+            students:
+              type: array
+              items:
+                type: object
+                required: [id, name, studentCode]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  studentCode: { type: [string, 'null'] }
+    SectionInput:
+      type: object
+      additionalProperties: false
+      required: [courseId, termId, teacherId, label, capacity]
+      properties:
+        courseId: { type: string }
+        termId: { type: string }
+        teacherId: { type: string, description: Must be a user with role TEACHER }
+        cohortId: { type: string }
+        label: { type: string, pattern: '^[A-Z0-9]{1,4}$' }
+        capacity: { type: integer, minimum: 1, maximum: 1000 }
+    SectionUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        teacherId: { type: string }
+        cohortId: { type: [string, 'null'] }
+        label: { type: string, pattern: '^[A-Z0-9]{1,4}$' }
+        capacity: { type: integer, minimum: 1, maximum: 1000 }
+    ClassSession:
+      type: object
+      required: [id, sectionId, roomId, dayOfWeek, startTime, endTime, validFrom, validTo]
+      properties:
+        id: { type: string }
+        sectionId: { type: string }
+        roomId: { type: string }
+        dayOfWeek: { $ref: '#/components/schemas/DayOfWeek' }
+        startTime: { $ref: '#/components/schemas/Time' }
+        endTime: { $ref: '#/components/schemas/Time' }
+        validFrom: { $ref: '#/components/schemas/Date' }
+        validTo: { $ref: '#/components/schemas/Date' }
+    SessionInput:
+      type: object
+      description: 'Rules: 07:00 <= startTime < endTime <= 21:00, 15-minute grid. validFrom/validTo default to the term dates and must lie within them.'
+      required: [roomId, dayOfWeek, startTime, endTime]
+      properties:
+        roomId: { type: string }
+        dayOfWeek: { $ref: '#/components/schemas/DayOfWeek' }
+        startTime: { $ref: '#/components/schemas/Time' }
+        endTime: { $ref: '#/components/schemas/Time' }
+        validFrom: { $ref: '#/components/schemas/Date' }
+        validTo: { $ref: '#/components/schemas/Date' }
+    SessionUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        roomId: { type: string }
+        dayOfWeek: { $ref: '#/components/schemas/DayOfWeek' }
+        startTime: { $ref: '#/components/schemas/Time' }
+        endTime: { $ref: '#/components/schemas/Time' }
+        validFrom: { $ref: '#/components/schemas/Date' }
+        validTo: { $ref: '#/components/schemas/Date' }
+    Conflict:
+      type: object
+      description: 'Overlap rule: same day AND startA < endB AND startB < endA AND date ranges overlap.'
+      required: [type, withSessionId, section, day, start, end, room]
+      properties:
+        type: { $ref: '#/components/schemas/ConflictType' }
+        withSessionId: { type: string }
+        section: { type: string, examples: [SE301-A] }
+        day: { $ref: '#/components/schemas/DayOfWeek' }
+        start: { $ref: '#/components/schemas/Time' }
+        end: { $ref: '#/components/schemas/Time' }
+        room: { type: string, examples: [B201] }
+        studentCount: { type: integer, description: 'For STUDENT conflicts: number of shared students (names are not returned)' }
+    CapacityWarning:
+      type: object
+      required: [sessionId, section, room, roomCapacity, enrolledCount]
+      properties:
+        sessionId: { type: string }
+        section: { type: string }
+        room: { type: string }
+        roomCapacity: { type: integer }
+        enrolledCount: { type: integer }
+    TimetableEntry:
+      type: object
+      required: [sessionId, day, start, end, course, section, room, teacher]
+      properties:
+        sessionId: { type: string }
+        day: { $ref: '#/components/schemas/DayOfWeek' }
+        start: { $ref: '#/components/schemas/Time' }
+        end: { $ref: '#/components/schemas/Time' }
+        course:
+          type: object
+          required: [code, title]
+          properties:
+            code: { type: string }
+            title: { type: string }
+        section: { $ref: '#/components/schemas/SectionRef' }
+        room:
+          type: object
+          required: [id, code]
+          properties:
+            id: { type: string }
+            code: { type: string }
+        teacher: { $ref: '#/components/schemas/Ref' }
+
+    # ---- feedback
+    Question:
+      type: object
+      required: [id, order, type, text, required]
+      properties:
+        id: { type: string }
+        order: { type: integer }
+        type: { $ref: '#/components/schemas/QuestionType' }
+        text: { type: string }
+        required: { type: boolean }
+    QuestionInput:
+      type: object
+      additionalProperties: false
+      required: [type, text]
+      properties:
+        type: { $ref: '#/components/schemas/QuestionType' }
+        text: { type: string, minLength: 1, maxLength: 300 }
+        required: { type: boolean, default: true }
+    AnswerInput:
+      type: object
+      additionalProperties: false
+      description: Exactly one value field, matching the question type. Missing required questions give 400.
+      required: [questionId]
+      properties:
+        questionId: { type: string }
+        ratingValue: { type: integer, minimum: 1, maximum: 5 }
+        boolValue: { type: boolean }
+        textValue: { type: string, maxLength: 2000 }
+    FeedbackFormSummary:
+      type: object
+      required: [id, title, section, opensAt, closesAt, status]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        section: { $ref: '#/components/schemas/SectionRef' }
+        opensAt: { type: string, format: date-time }
+        closesAt: { type: string, format: date-time }
+        status: { type: string, enum: [scheduled, open, closed] }
+        responseCount: { type: integer, description: Omitted for students }
+        enrolledCount: { type: integer, description: Omitted for students }
+        minResponsesToShow: { type: integer }
+    FeedbackForm:
+      allOf:
+        - $ref: '#/components/schemas/FeedbackFormSummary'
+        - type: object
+          required: [questions]
+          properties:
+            questions: { type: array, items: { $ref: '#/components/schemas/Question' } }
+            alreadySubmitted: { type: boolean, description: Students only }
+    FeedbackResults:
+      type: object
+      required: [formId, section, responseCount, enrolledCount, minResponsesToShow, visible, questions]
+      properties:
+        formId: { type: string }
+        section: { $ref: '#/components/schemas/SectionRef' }
+        responseCount: { type: integer }
+        enrolledCount: { type: integer }
+        minResponsesToShow: { type: integer }
+        visible: { type: boolean }
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, text, type]
+            properties:
+              id: { type: string }
+              text: { type: string }
+              type: { $ref: '#/components/schemas/QuestionType' }
+              average: { type: number, description: 'RATING_1_5 only, rounded to 2 decimals' }
+              distribution:
+                type: array
+                description: RATING_1_5 only. Counts for ratings 1..5
+                minItems: 5
+                maxItems: 5
+                items: { type: integer }
+              yesCount: { type: integer, description: YES_NO only }
+              noCount: { type: integer, description: YES_NO only }
+              texts:
+                type: array
+                description: TEXT only, shuffled, never sorted by submission
+                items: { type: string }
+    FeedbackOverviewRow:
+      type: object
+      required: [formId, sectionId, section, course, teacher, responseCount, enrolledCount, responseRate, overallAvg]
+      properties:
+        formId: { type: string }
+        sectionId: { type: string }
+        section: { type: string, examples: [SE301-A] }
+        course: { type: string }
+        teacher: { $ref: '#/components/schemas/Ref' }
+        responseCount: { type: integer }
+        enrolledCount: { type: integer }
+        responseRate: { type: number, minimum: 0, maximum: 1 }
+        overallAvg: { type: [number, 'null'], description: Mean of the "overall" rating question; null below threshold }
+
+    # ---- audit
+    AuditEntry:
+      type: object
+      required: [id, actor, action, targetType, createdAt]
+      properties:
+        id: { type: string }
+        actor: { $ref: '#/components/schemas/Ref' }
+        action: { type: string, examples: [room.update] }
+        targetType: { type: string }
+        targetId: { type: [string, 'null'] }
+        metadata: { type: [object, 'null'] }
+        createdAt: { type: string, format: date-time }

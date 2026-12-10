@@ -1,0 +1,412 @@
+// KIT School System - data model (FROZEN CONTRACT v1.0, 2026-12-09)
+// Source of truth: SRS section 4. Changes need a migration PR reviewed by the team lead.
+// Prisma 7: the connection URL lives in prisma.config.ts (datasource.url = env("DATABASE_URL")).
+//
+// Conventions
+// - IDs: cuid strings. Anonymous feedback tables use cuid(2), which has no embedded timestamp.
+// - Calendar dates (no time) use @db.Date. Timestamps are UTC.
+// - Class times are stored as minutes since midnight (Int). 09:30 = 570. API uses "HH:mm".
+// - dayOfWeek is ISO: 1 = Monday ... 7 = Sunday.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+/// Add future roles (TEACHING_ASSISTANT, EXAMS_CONTROLLER, VIEWER) here plus one entry in src/lib/rbac.ts.
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum RoomType {
+  LECTURE
+  LAB
+  OTHER
+}
+
+enum AnnouncementAudience {
+  ALL
+  ROLE_STUDENT
+  ROLE_TEACHER
+  COHORT
+  SECTION
+}
+
+enum QuestionType {
+  RATING_1_5
+  TEXT
+  YES_NO
+}
+
+// ---------------------------------------------------------------------------
+// Auth (Better Auth core tables; field names must match Better Auth)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // KIT additional fields (Better Auth additionalFields, input: false)
+  role               Role    @default(STUDENT)
+  studentCode        String? @unique
+  mustChangePassword Boolean @default(true)
+  isActive           Boolean @default(true)
+
+  sessions             Session[]
+  accounts             Account[]
+  cohortMembership     CohortMember?
+  sectionsTaught       Section[]            @relation("SectionTeacher")
+  enrollments          Enrollment[]
+  announcements        Announcement[]
+  feedbackSubmissions  FeedbackSubmission[]
+  feedbackFormsCreated FeedbackForm[]       @relation("FormCreator")
+  auditEntries         AuditLog[]
+
+  @@index([role])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String? // left null: IP tracking disabled in Better Auth config
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String // "credential" for email + password
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // hash, managed by Better Auth
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+/// Per-email failed sign-in counter (PRT-01: 6th failure in 15 min is blocked).
+/// key = lower-cased email. Better Auth's own rate limiter covers per-IP limits.
+model LoginThrottle {
+  key         String   @id
+  failedCount Int      @default(0)
+  windowStart DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Academic structure and schedule (SCH)
+// ---------------------------------------------------------------------------
+
+/// Exactly one row has isCurrent = true (enforced in service + partial unique index in migration SQL).
+model Term {
+  id        String   @id @default(cuid())
+  name      String   @unique // "2026-27 Semester 1"
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sections      Section[]
+  feedbackForms FeedbackForm[]
+}
+
+model Cohort {
+  id        String   @id @default(cuid())
+  name      String   @unique // "SE Year 4"
+  programme String // "Software Engineering"
+  year      Int // year of study, 1-4
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members       CohortMember[]
+  sections      Section[]
+  announcements Announcement[]
+}
+
+/// A student belongs to at most one cohort at a time (unique userId). Promote yearly by updating cohortId.
+model CohortMember {
+  cohortId String
+  userId   String @unique
+  cohort   Cohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([cohortId, userId])
+}
+
+model Course {
+  id        String   @id @default(cuid())
+  code      String   @unique // "SE301"
+  title     String
+  credits   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sections Section[]
+}
+
+/// Display code = course.code + "-" + label, e.g. "SE301-A".
+model Section {
+  id        String   @id @default(cuid())
+  courseId  String
+  termId    String
+  teacherId String
+  cohortId  String?
+  label     String // "A"
+  capacity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  term          Term           @relation(fields: [termId], references: [id], onDelete: Restrict)
+  teacher       User           @relation("SectionTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  cohort        Cohort?        @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  enrollments   Enrollment[]
+  sessions      ClassSession[]
+  announcements Announcement[]
+  feedbackForms FeedbackForm[]
+
+  @@unique([courseId, termId, label])
+  @@index([termId])
+  @@index([teacherId])
+  @@index([cohortId])
+}
+
+model Enrollment {
+  sectionId String
+  studentId String
+  createdAt DateTime @default(now())
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, studentId])
+  @@index([studentId])
+}
+
+model Room {
+  id        String   @id @default(cuid())
+  code      String   @unique // "B201"
+  building  String
+  capacity  Int
+  type      RoomType @default(LECTURE)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions ClassSession[]
+}
+
+/// Recurring weekly slot. Overlap: same dayOfWeek AND startMin < other.endMin AND other.startMin < endMin
+/// AND date ranges overlap. Conflict check runs in a SERIALIZABLE transaction (SCH-05).
+model ClassSession {
+  id        String   @id @default(cuid())
+  sectionId String
+  roomId    String
+  dayOfWeek Int // 1-7, ISO
+  startMin  Int // minutes since midnight, 15-min grid, >= 420 (07:00)
+  endMin    Int // > startMin, <= 1260 (21:00)
+  validFrom DateTime @db.Date // defaults to term.startDate in the service
+  validTo   DateTime @db.Date // defaults to term.endDate in the service
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  room    Room    @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@index([roomId, dayOfWeek])
+  @@index([sectionId])
+  @@index([dayOfWeek])
+}
+
+// ---------------------------------------------------------------------------
+// Portal (PRT)
+// ---------------------------------------------------------------------------
+
+/// cohortId required when audience = COHORT; sectionId required when audience = SECTION (Zod enforces).
+model Announcement {
+  id          String               @id @default(cuid())
+  authorId    String
+  title       String               @db.VarChar(120)
+  body        String               @db.VarChar(5000) // Markdown
+  audience    AnnouncementAudience
+  cohortId    String?
+  sectionId   String?
+  pinned      Boolean              @default(false)
+  publishedAt DateTime             @default(now())
+  expiresAt   DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  author  User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  cohort  Cohort?  @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  section Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([audience, publishedAt])
+  @@index([cohortId])
+  @@index([sectionId])
+}
+
+/// PRT-11. Never store feedback content, passwords or request bodies here.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String // "user.create", "room.update", "feedback_form.open"
+  targetType String // "User", "Room", "Section", "FeedbackForm"
+  targetId   String?
+  metadata   Json? // changed field names, never values of sensitive fields
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
+
+// ---------------------------------------------------------------------------
+// Feedback (FBK) - anonymity enforced by structure, see SRS 4.2
+// ---------------------------------------------------------------------------
+
+/// Single editable default template (FBK-01). Forms copy its questions when opened,
+/// so editing the template never changes a form that already exists.
+model FeedbackTemplate {
+  id        String   @id @default(cuid())
+  name      String   @unique // "Default"
+  updatedAt DateTime @updatedAt
+
+  questions FeedbackTemplateQuestion[]
+}
+
+model FeedbackTemplateQuestion {
+  id         String       @id @default(cuid())
+  templateId String
+  order      Int
+  type       QuestionType
+  text       String       @db.VarChar(300)
+  required   Boolean      @default(true)
+
+  template FeedbackTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, order])
+}
+
+model FeedbackForm {
+  id                 String   @id @default(cuid())
+  sectionId          String
+  termId             String // denormalised from section for term queries
+  title              String
+  opensAt            DateTime
+  closesAt           DateTime
+  minResponsesToShow Int      @default(5)
+  createdById        String
+  createdAt          DateTime @default(now())
+
+  section     Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  term        Term                 @relation(fields: [termId], references: [id], onDelete: Restrict)
+  createdBy   User                 @relation("FormCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  questions   FeedbackQuestion[]
+  submissions FeedbackSubmission[]
+  responses   FeedbackResponse[]
+
+  @@index([sectionId])
+  @@index([termId])
+}
+
+model FeedbackQuestion {
+  id       String       @id @default(cuid())
+  formId   String
+  order    Int
+  type     QuestionType
+  text     String       @db.VarChar(300)
+  required Boolean      @default(true)
+
+  form    FeedbackForm     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  answers FeedbackAnswer[]
+
+  @@unique([formId, order])
+}
+
+/// RECEIPT ONLY: proves a student submitted. Holds no answers and has NO link to FeedbackResponse.
+model FeedbackSubmission {
+  id            String   @id @default(cuid(2))
+  formId        String
+  studentId     String
+  submittedDate DateTime @db.Date // date only, never a timestamp
+
+  form    FeedbackForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  student User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([formId, studentId])
+}
+
+/// ANONYMOUS: no userId, sessionId, IP, user agent, createdAt or any time-of-day column. Ever.
+model FeedbackResponse {
+  id            String   @id @default(cuid(2))
+  formId        String
+  submittedDate DateTime @db.Date
+
+  form    FeedbackForm     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  answers FeedbackAnswer[]
+
+  @@index([formId])
+}
+
+/// Exactly one value column is set, matching question.type:
+/// RATING_1_5 -> ratingValue (1-5), YES_NO -> boolValue, TEXT -> textValue (max 2000).
+model FeedbackAnswer {
+  id          String   @id @default(cuid(2))
+  responseId  String
+  questionId  String
+  ratingValue Int?
+  boolValue   Boolean?
+  textValue   String?  @db.VarChar(2000)
+
+  response FeedbackResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question FeedbackQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([responseId, questionId])
+  @@index([questionId])
+}
+
+// Stretch tables (add by migration PR only when the module starts):
+// AttendanceRecord(sessionId, studentId, date @db.Date, status), Grade(sectionId, studentId, component, score, maxScore, publishedAt?),
+// AiSummary(formId, summaryText, generatedAt, model), FaqEntry(question, answer).
