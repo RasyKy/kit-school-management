@@ -124,6 +124,36 @@ jobs:
         with:
           fetch-depth: 0 # full history: a secret removed in a later commit is still a leak
 
-      - uses: gitleaks/gitleaks-action@v2
+      # The gitleaks CLI, pinned to a release and its published sha256, with an explicit commit range.
+      # (gitleaks-action builds "<first commit>^..<head>", which git rejects when a push contains the
+      # repo's root commit, so the very first push to a new repo failed.)
+      - name: Install gitleaks
+        run: |
+          VERSION=8.24.3
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Scan for secrets
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          # Pull request: only the commits the PR adds. Push: only the commits pushed.
+          # First push of a branch (before = all zeros, includes the root commit): full history.
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            RANGE="$PR_BASE_SHA..$PR_HEAD_SHA"
+          elif [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            RANGE="$PUSH_BEFORE_SHA..$PUSH_SHA"
+          else
+            RANGE=""
+          fi
+          echo "Scanning: ${RANGE:-full history}"
+          if [ -n "$RANGE" ]; then
+            ./gitleaks detect --redact -v --no-banner --log-opts="--no-merges $RANGE"
+          else
+            ./gitleaks detect --redact -v --no-banner --log-opts="--no-merges"
+          fi
