@@ -1,12 +1,22 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { nextCookies } from 'better-auth/next-js';
+import { clearFailedLogins, isLoginBlocked, recordFailedLogin } from '@/lib/auth-throttle';
 import { db } from '@/lib/db';
 
 // Settings follow docs/auth.md section 1. Keep them in sync with that table.
 const baseURL = process.env.BETTER_AUTH_URL;
 if (!baseURL) {
   throw new Error('BETTER_AUTH_URL is not set. Copy .env.example to .env and fill it in.');
+}
+
+const SIGN_IN_PATH = '/sign-in/email';
+const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
+
+function emailFrom(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('email' in body)) return null;
+  return typeof body.email === 'string' && body.email.length > 0 ? body.email : null;
 }
 
 export const auth = betterAuth({
@@ -42,12 +52,61 @@ export const auth = betterAuth({
 
   trustedOrigins: [baseURL],
 
-  // Built-in per-IP limiter (memory storage, single container). The per-email lockout is separate.
+  // Built-in per-IP limiter (memory storage, single container). NOTE: with disableIpTracking above
+  // Better Auth has no IP to key on and skips it, so the per-email lockout below is the only
+  // login rate limit in practice.
   rateLimit: { enabled: true },
 
-  // TODO(A-01): hooks.before on /sign-in/email: LoginThrottle check, 429 RATE_LIMITED after 5 failures in 15 min.
-  // TODO(A-01): hooks.after on /sign-in/email: increment LoginThrottle on failure, delete the row on success.
-  // TODO(A-01): databaseHooks.session.create.before: refuse when user.isActive === false (generic error text).
+  hooks: {
+    // PRT-01: the 6th failed sign-in within 15 minutes is blocked, even with the right password.
+    // Throwing here returns the error straight away; the after hook below does not run, so a
+    // blocked attempt does not extend the window.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_IN_PATH) return;
+      const email = emailFrom(ctx.body);
+      if (email && (await isLoginBlocked(email))) {
+        throw new APIError('TOO_MANY_REQUESTS', {
+          message: 'Too many attempts. Try again later.',
+          code: 'RATE_LIMITED',
+        });
+      }
+    }),
+
+    // Count a failed sign-in (401: wrong password, unknown email or inactive user); a success
+    // resets the counter. Validation errors (400) are not counted.
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_IN_PATH) return;
+      const email = emailFrom(ctx.body);
+      if (!email) return;
+      const returned = ctx.context.returned;
+      if (returned instanceof APIError) {
+        if (returned.statusCode === 401) await recordFailedLogin(email);
+      } else {
+        await clearFailedLogins(email);
+      }
+    }),
+  },
+
+  databaseHooks: {
+    session: {
+      create: {
+        // docs/auth.md rule 3: an inactive user never gets a session, and the error text is the
+        // same generic message as a wrong password.
+        before: async (session) => {
+          const user = await db.user.findUnique({
+            where: { id: session.userId },
+            select: { isActive: true },
+          });
+          if (!user || !user.isActive) {
+            throw new APIError('UNAUTHORIZED', {
+              message: INVALID_CREDENTIALS_MESSAGE,
+              code: 'INVALID_EMAIL_OR_PASSWORD',
+            });
+          }
+        },
+      },
+    },
+  },
 
   plugins: [nextCookies()], // must stay last
 });
