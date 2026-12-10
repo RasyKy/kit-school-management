@@ -113,6 +113,7 @@ const session = await requirePermission(req, 'feedback.view_own'); // 401 no ses
 - Every page has loading, empty and error states. Mobile first: 375 px with no horizontal scroll, then 1440 px.
 - Accessible: labels on every input, visible focus, AA contrast, keyboard-only works.
 - Strings from `messages.ts`, never inline.
+- Installed shadcn components (`src/components/ui/`, style base-nova on Base UI): alert-dialog, badge, button, card, checkbox, dialog, dropdown-menu, field (replaces the old `form`, which is empty in this style), input, label, select, separator, sheet, skeleton, sonner, table, tabs, textarea.
 
 ## Commands (no Docker needed; developers are on Windows 11)
 ```bash
