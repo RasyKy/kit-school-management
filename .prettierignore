@@ -1,0 +1,16 @@
+.next
+node_modules
+coverage
+playwright-report
+test-results
+src/generated
+src/lib/api/schema.d.ts
+src/components/ui
+docs/openapi.yaml
+prisma/migrations
+package-lock.json
+# Frozen contracts and docs are owned by the lead, not reformatted by tooling
+docs
+*.md
+prisma.config.ts
+scripts/github
