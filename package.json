@@ -20,7 +20,8 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "db:seed": "prisma db seed",
-    "db:reset": "prisma migrate reset --force && prisma db seed"
+    "db:reset": "prisma migrate reset --force && prisma db seed",
+    "mock": "prism mock docs/openapi.yaml --port 4010 --dynamic"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
