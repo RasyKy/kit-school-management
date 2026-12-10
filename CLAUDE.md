@@ -140,3 +140,33 @@ npm run mock           # Prism mock of the whole API on :4010
 - Keep PRs under about 400 changed lines. Rebase on `main` every morning.
 - 1 approval + green CI required; squash merge only; no force push to shared branches.
 - Never commit `.env`, generated Prisma client, or files outside the owner's folders.
+
+## Day-0 status
+
+Scaffolding is done; no feature ticket is built. Each stub below returns fixture data, has a `// STUB: owner X replaces body in ticket Y-NN; signature is fixed` comment, and is replaced by its owner without changing the signature.
+
+| Stub (public `index.ts`)                                                                  | Replaced in |
+| ----------------------------------------------------------------------------------------- | ----------- |
+| `schedule.getCurrentTerm`                                                                 | B-02        |
+| `schedule.getTodaySessions`, `getUserSectionIds`, `countOpenConflicts`                    | B-07        |
+| `schedule.checkSessionConflicts`, `createSession` (used by the timetable import, A-10)    | B-07        |
+| `feedback.getPendingForms`, `getTeacherFeedbackStatus`, `countOpenForms`                  | C-05        |
+| `portal.getLatestAnnouncements`                                                           | D-03        |
+| `platform.countUsers`                                                                     | A-08        |
+
+Other placeholders to replace (search for `TODO(`):
+
+- `src/lib/auth.ts`: sign-in lockout hooks and the inactive-user check (`TODO(A-01)`). Better Auth itself is wired and `/api/auth/ok` works.
+- `src/lib/rbac.ts`: absolute 7-day session timeout and inactive check (`TODO(A-02)`). Permissions, `can()`, `requireSession`, `requirePermission` are real and tested.
+- `src/lib/audit.ts`: no-op until PRT-11. Call it from admin handlers now.
+- `prisma/seed/{core,schedule,feedback,portal}.ts`: empty, tickets A-03, B-06, C-03, D-04. `npm run db:reset` already runs the orchestrator once.
+- Not created yet: login and change-password pages and `src/proxy.ts` (A-01, A-04), `docs/design/DESIGN.md` (A-05), app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/import/` (A-07), `src/lib/logger.ts` (C-09).
+- Each module's `service.ts` and `schemas.ts` are empty files; `nav.ts` and `messages.ts` hold the first menu entries.
+
+Things to know:
+
+- Next 16 renamed `middleware.ts` to `src/proxy.ts`. `docs/auth.md` still says `src/middleware.ts`; the CSRF Origin check and forced password change belong in `src/proxy.ts`.
+- `npm run typecheck` runs `next typegen` first, because route types (`LayoutProps`, `PageProps`) are generated and do not exist on a fresh clone.
+- `npm ci` runs `scripts/postinstall.mjs` (`prisma generate`) and works without a `.env`.
+- Run `npm run db:reset` and `npm test` in your own terminal. Prisma refuses `migrate reset` when it detects an AI agent and asks for explicit user consent, so Claude Code cannot run them for you unprompted.
+- The mock (`npm run mock`) serves paths without the `/api/v1` prefix and answers 401 unless a `better-auth.session_token` cookie is sent.
