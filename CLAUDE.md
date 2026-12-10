@@ -156,16 +156,17 @@ Scaffolding is done; no feature ticket is built. Each stub below returns fixture
 
 Other placeholders to replace (search for `TODO(`):
 
-- `src/lib/auth.ts`: sign-in lockout hooks and the inactive-user check (`TODO(A-01)`). Better Auth itself is wired and `/api/auth/ok` works.
+- `src/lib/auth.ts`: done in A-01 (per-email lockout, inactive users get the generic 401, `/api/auth` errors reshaped to the openapi body). Heads-up: with `disableIpTracking` Better Auth's built-in per-IP rate limiter has no IP to key on and does nothing, so the per-email lockout is the only login rate limit.
 - `src/lib/rbac.ts`: absolute 7-day session timeout and inactive check (`TODO(A-02)`). Permissions, `can()`, `requireSession`, `requirePermission` are real and tested.
 - `src/lib/audit.ts`: no-op until PRT-11. Call it from admin handlers now.
 - `prisma/seed/{core,schedule,feedback,portal}.ts`: empty, tickets A-03, B-06, C-03, D-04. `npm run db:reset` already runs the orchestrator once.
-- Not created yet: login and change-password pages and `src/proxy.ts` (A-01, A-04), `docs/design/DESIGN.md` (A-05), app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/import/` (A-07), `src/lib/logger.ts` (C-09).
+- Done in A-01: `/login`, `/logout` and `src/proxy.ts` (signed-out visitors go to `/login`; protected pages are `no-store`). `src/proxy.ts` still carries `TODO(A-04)` (forced password change) and `TODO(C-09)` (CSRF Origin check).
+- Not created yet: the change-password page (A-04), `docs/design/DESIGN.md` (A-05), app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/import/` (A-07), `src/lib/logger.ts` (C-09).
 - Each module's `service.ts` and `schemas.ts` are empty files; `nav.ts` and `messages.ts` hold the first menu entries.
 
 Things to know:
 
-- Next 16 renamed `middleware.ts` to `src/proxy.ts`. `docs/auth.md` still says `src/middleware.ts`; the CSRF Origin check and forced password change belong in `src/proxy.ts`.
+- Next 16 renamed `middleware.ts` to `src/proxy.ts`; the CSRF Origin check and forced password change belong there (`docs/auth.md` now says so).
 - `npm run typecheck` runs `next typegen` first, because route types (`LayoutProps`, `PageProps`) are generated and do not exist on a fresh clone.
 - `npm ci` runs `scripts/postinstall.mjs` (`prisma generate`) and works without a `.env`.
 - Run `npm run db:reset` and `npm test` in your own terminal. Prisma refuses `migrate reset` when it detects an AI agent and asks for explicit user consent, so Claude Code cannot run them for you unprompted.
