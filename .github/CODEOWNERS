@@ -1,0 +1,54 @@
+# Replace @B-GITHUB-LOGIN, @C-GITHUB-LOGIN and @D-GITHUB-LOGIN with the teammates' real GitHub
+# usernames before protecting main (docs/setup/GITHUB-STEPS.md, step 1).
+#
+# Source: the ownership table in CLAUDE.md. The LAST matching line wins, so general rules come
+# first and the more specific ones after them.
+# A = @RasyKy (lead)   B = schedule   C = feedback, security, ops   D = portal, UX, QA
+
+# --- A: everything not listed below (platform, design system, imports, .github, Docker, docs) ---
+*                                          @RasyKy
+
+# --- B: schedule ---
+/src/modules/schedule/                     @B-GITHUB-LOGIN
+/src/app/(portal)/schedule/                @B-GITHUB-LOGIN
+/src/app/(admin)/admin/terms/              @B-GITHUB-LOGIN
+/src/app/(admin)/admin/cohorts/            @B-GITHUB-LOGIN
+/src/app/(admin)/admin/rooms/              @B-GITHUB-LOGIN
+/src/app/(admin)/admin/courses/            @B-GITHUB-LOGIN
+/src/app/(admin)/admin/sections/           @B-GITHUB-LOGIN
+/src/app/(admin)/admin/conflicts/          @B-GITHUB-LOGIN
+/src/app/api/v1/terms/                     @B-GITHUB-LOGIN
+/src/app/api/v1/cohorts/                   @B-GITHUB-LOGIN
+/src/app/api/v1/rooms/                     @B-GITHUB-LOGIN
+/src/app/api/v1/courses/                   @B-GITHUB-LOGIN
+/src/app/api/v1/sections/                  @B-GITHUB-LOGIN
+/src/app/api/v1/sessions/                  @B-GITHUB-LOGIN
+/src/app/api/v1/timetable/                 @B-GITHUB-LOGIN
+/src/app/api/v1/conflicts/                 @B-GITHUB-LOGIN
+/prisma/seed/schedule.ts                   @B-GITHUB-LOGIN
+
+# --- C: feedback, security, ops ---
+/src/modules/feedback/                     @C-GITHUB-LOGIN
+/src/app/(portal)/feedback/                @C-GITHUB-LOGIN
+/src/app/(admin)/admin/feedback/           @C-GITHUB-LOGIN
+/src/app/api/v1/feedback/                  @C-GITHUB-LOGIN
+/prisma/seed/feedback.ts                   @C-GITHUB-LOGIN
+/src/lib/logger.ts                         @C-GITHUB-LOGIN
+/scripts/backup/                           @C-GITHUB-LOGIN
+/scripts/load/                             @C-GITHUB-LOGIN
+# next.config.ts stays with A at file level; C owns only its headers() block (reviewers: ask C).
+
+# --- D: portal, UX, QA ---
+/src/modules/portal/                       @D-GITHUB-LOGIN
+/src/app/(portal)/dashboard/               @D-GITHUB-LOGIN
+/src/app/(portal)/announcements/           @D-GITHUB-LOGIN
+/src/app/api/v1/announcements/             @D-GITHUB-LOGIN
+/src/app/api/v1/dashboard/                 @D-GITHUB-LOGIN
+/src/components/layout/                    @D-GITHUB-LOGIN
+/src/components/timetable-grid/            @D-GITHUB-LOGIN
+/e2e/                                      @D-GITHUB-LOGIN
+/prisma/seed/portal.ts                     @D-GITHUB-LOGIN
+/docs/USER_GUIDE.md                        @D-GITHUB-LOGIN
+
+# --- A again: paths inside the folders above that belong to the lead ---
+/src/app/api/v1/sessions/import/           @RasyKy
