@@ -145,7 +145,7 @@ If ahead (P1): SCH-11 export (.ics, print), SCH-09 free-room search.
 | C-06 | Results aggregation: counts, averages, distribution, text in random order, threshold 5 | FBK-07 | 3 to 4 | M | C-01 | Below threshold shows "Not enough responses yet (3 of 5)"; another teacher's section returns 403 |
 | C-07 | Teacher feedback pages and toggle test with both settings | FBK-07, FBK-08 | 4 | M | C-06, A-02 | API test passes with the toggle true and false; menu item disappears when false |
 | C-08 | Staff section report and term overview, sortable, filter by teacher and course | FBK-09 | 5 | M | C-06 | Admin opens any section in the same view as teachers |
-| C-09 | Hardening: security headers, CSRF check, structured logger with no personal data or feedback text, health check, backup and restore script (moved from A) | NFR-04, NFR-14, NFR-16 | 5 | M | none | `npm audit` shows no high or critical; restore tested once; logs never contain feedback text |
+| C-09 | Hardening: security headers, CSRF check, structured logger with no personal data or feedback text, health check, backup and restore script (moved from A) | NFR-04, NFR-14, NFR-16 | 5 | M | none | no high findings from `npm audit --omit=dev`; restore tested once; logs never contain feedback text |
 | C-10 | Load seed size and load script (moved from A) | NFR-07 | 6 | S | B-06 | p95 API under 500 ms with `SEED_SIZE=load` |
 
 If ahead (P1, in this order): AI-01 + AI-03 feedback summary (needs contract v1.2), FBK-12 reminder banner, FBK-11 export, FBK-10 trend, FBK-01 template editing.

@@ -6,7 +6,7 @@
 - Fake data only: `@faker-js/faker` with `faker.seed(2026)` so every run gives the same data.
 - Emails use the reserved `.example` domain: `firstname.lastname@kit.example`. Never a real domain.
 - Student codes: `KIT26001`, `KIT26002`, ... No real names, photos or IDs anywhere (repo, demo, screenshots).
-- Idempotent: the seed wipes and recreates all rows. It refuses to run when `NODE_ENV=production` unless `SEED_FORCE=true`.
+- Idempotent: the seed wipes and recreates all rows. It refuses to run when `NODE_ENV=production` unless `SEED_ALLOW_PROD=true`.
 - Users are created through Better Auth's server API (`auth.api.createUser` or the admin path) so password hashes match the library.
 - Size from env `SEED_SIZE`: `demo` (default) or `load` (NFR-07).
 

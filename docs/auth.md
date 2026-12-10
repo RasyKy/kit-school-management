@@ -27,7 +27,7 @@ FROZEN CONTRACT v1.0 (2026-12-09). Implements SRS section 3. Owner: team lead (A
 
 ### Forced password change (PRT-03)
 - Admin-created and admin-reset users get `mustChangePassword = true`.
-- `src/middleware.ts` (or the `(app)` layout) redirects any page except `/change-password` and `/api/auth/*` to `/change-password` while the flag is true. API routes return 403 `FORBIDDEN` with `details.reason = "PASSWORD_CHANGE_REQUIRED"`, except `GET /me` and `POST /me/password`.
+- `src/proxy.ts` (or the `(app)` layout) redirects any page except `/change-password` and `/api/auth/*` to `/change-password` while the flag is true. API routes return 403 `FORBIDDEN` with `details.reason = "PASSWORD_CHANGE_REQUIRED"`, except `GET /me` and `POST /me/password`.
 - `POST /api/v1/me/password` calls `auth.api.changePassword({ revokeOtherSessions: true })`, then sets the flag false.
 
 ### Deactivation and reset
@@ -35,7 +35,7 @@ FROZEN CONTRACT v1.0 (2026-12-09). Implements SRS section 3. Owner: team lead (A
 
 ### CSRF
 - Better Auth checks `Origin` on its own routes (`trustedOrigins = [BETTER_AUTH_URL]`).
-- `src/middleware.ts` rejects `POST/PUT/PATCH/DELETE` to `/api/v1/*` whose `Origin` header is missing or not `BETTER_AUTH_URL` (403). SameSite=Lax is the second layer.
+- `src/proxy.ts` rejects `POST/PUT/PATCH/DELETE` to `/api/v1/*` whose `Origin` header is missing or not `BETTER_AUTH_URL` (403). SameSite=Lax is the second layer.
 
 ## 2. Roles
 
