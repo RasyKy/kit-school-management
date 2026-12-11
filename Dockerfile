@@ -42,7 +42,12 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node prisma ./prisma
 COPY --chown=node:node prisma.config.ts package.json ./
+# Start-up step (first admin or demo data on an empty database) and what it imports.
+COPY --from=build --chown=node:node /app/src/generated ./src/generated
+COPY --chown=node:node src/lib/passwords.ts ./src/lib/passwords.ts
+COPY --chown=node:node scripts/bootstrap.ts ./scripts/bootstrap.ts
 
 USER node
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && node server.js"]
+# 1. apply migrations  2. first admin / demo data, only if there are no users  3. start the app
+CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx scripts/bootstrap.ts && node server.js"]
