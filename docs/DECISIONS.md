@@ -44,3 +44,13 @@ One line each, newest at the bottom of its ticket. Format: `[ticket] what was de
 - [A-04] Changing the password starts a new session, so it also restarts the 7-day absolute timer.
 - [A-04] Fixed an earlier deviation: validation errors now return `details: { fieldErrors, formErrors }` as `openapi.yaml` says (was `details.issues`).
 - [A-04] GAP: only sign-in has the failed-attempt lockout; guessing the current password on `POST /me/password` needs an already valid session and is not counted.
+
+## A-05
+
+- [A-05] Brand is a blue primary on neutral greys (KIT's real brand colours were not available); shadcn token names are kept so every component works unchanged. Only `src/app/globals.css` defines colours, and only A changes them.
+- [A-05] Contrast is enforced by `tests/design-contrast.test.ts` (text 4.5:1, focus ring and input borders 3:1, plus the tinted button and badge states), in both themes. It caught two real failures while tuning (primary hover, dark destructive hover).
+- [A-05] `input` border is darker than `border` so empty fields are visible (WCAG 1.4.11); `border` stays light and decorative.
+- [A-05] Added semantic `success`, `warning` and `info` tokens (text and 10% tint) for open, over-capacity and scheduled states; `chart-1..5` are fills only, never behind text.
+- [A-05] The app is light only. Dark tokens exist and are tested, but there is no theme provider or toggle, and the toaster is pinned to `theme="light"` so it does not follow the OS setting.
+- [A-05] Shared `PageHeader`, `LoadingState`, `EmptyState`, `ErrorState` live in `src/components/patterns/` (not in D's `layout/` folder) so every module uses the same three states from day one.
+- [A-05] GAP: "review D's first two pages as golden pages" cannot happen yet because D has not delivered them. `/login` and `/change-password` are the golden form pages; the shell and list golden pages get added to DESIGN.md section 10 when D's PRs arrive.
