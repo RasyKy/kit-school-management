@@ -159,7 +159,7 @@ Other placeholders to replace (search for `TODO(`):
 - `src/lib/auth.ts`: done in A-01 (per-email lockout, inactive users get the generic 401, `/api/auth` errors reshaped to the openapi body). Heads-up: with `disableIpTracking` Better Auth's built-in per-IP rate limiter has no IP to key on and does nothing, so the per-email lockout is the only login rate limit.
 - `src/lib/rbac.ts`: absolute 7-day session timeout and inactive check (`TODO(A-02)`). Permissions, `can()`, `requireSession`, `requirePermission` are real and tested.
 - `src/lib/audit.ts`: no-op until PRT-11. Call it from admin handlers now.
-- `prisma/seed/{core,schedule,feedback,portal}.ts`: empty, tickets A-03, B-06, C-03, D-04. `npm run db:reset` already runs the orchestrator once.
+- `prisma/seed/core.ts` is done (A-03: demo accounts, users, terms, cohorts; `npm run db:reset` logs in as `admin@kit.example` / `Demo1234!`). `prisma/seed/{schedule,feedback,portal}.ts` are still empty, tickets B-06, C-03, D-04.
 - Done in A-01: `/login`, `/logout` and `src/proxy.ts` (signed-out visitors go to `/login`; protected pages are `no-store`). `src/proxy.ts` still carries `TODO(A-04)` (forced password change) and `TODO(C-09)` (CSRF Origin check).
 - Not created yet: the change-password page (A-04), `docs/design/DESIGN.md` (A-05), app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/import/` (A-07), `src/lib/logger.ts` (C-09).
 - Each module's `service.ts` and `schemas.ts` are empty files; `nav.ts` and `messages.ts` hold the first menu entries.

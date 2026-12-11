@@ -64,8 +64,9 @@ npm run dev        # http://localhost:3000
 npm test           # unit tests, then integration tests on TEST_DATABASE_URL
 ```
 
-Demo logins (password `Demo1234!`: `admin@kit.example`, `teacher@kit.example`, `student@kit.example`)
-appear once the seed ticket A-03 has merged; the seed is empty until then.
+Demo logins after `npm run db:reset` (dummy data, password `Demo1234!`): `admin@kit.example`,
+`teacher@kit.example`, `student@kit.example`. Two more show the edge cases: `newuser@kit.example`
+(password `Temp1234!`, must change it) and `inactive@kit.example` (deactivated, cannot sign in).
 
 ## Commands
 

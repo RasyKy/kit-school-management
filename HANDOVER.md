@@ -18,3 +18,9 @@ Notes for whoever runs this system after the capstone. Kept short and updated wi
 ## Settings that change behaviour
 
 - `TEACHER_CAN_VIEW_FEEDBACK=false` removes teachers' access to their own feedback results. It is read when the request is handled; restart the container after changing it.
+
+## Demo data
+
+- `npm run db:reset` rebuilds the database from the migrations and loads demo data. **It deletes everything in the target database.** `npm run db:seed` alone also empties all tables first. Both refuse to run with `NODE_ENV=production` unless `SEED_ALLOW_PROD=true`.
+- `SEED_SIZE=demo` (default, about 134 users) or `SEED_SIZE=load` (about 1,060 users, for the load test).
+- Demo logins (all dummy): `admin@kit.example`, `teacher@kit.example`, `student@kit.example` with `Demo1234!`; `newuser@kit.example` with `Temp1234!` (must change it on first sign-in); `inactive@kit.example` is deactivated and cannot sign in. Remove or change these before real use.
