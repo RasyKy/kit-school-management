@@ -34,3 +34,13 @@ One line each, newest at the bottom of its ticket. Format: `[ticket] what was de
 - [A-03] Bulk fake users get password `Temp1234!` with `mustChangePassword = true`, like admin-created accounts; one hash is computed per password and reused, so the `load` size seeds in seconds.
 - [A-03] The seed uses `@faker-js/faker` and `tsx` (dev dependencies), so it runs from a source checkout, not inside the production image.
 - [A-03] GAP: the 10 sample AuditLog rows in docs/seed-plan.md are not seeded; PRT-11 (P1) owns the audit log.
+
+## A-04
+
+- [A-04] "Is this session usable?" lives in one place, `src/lib/session.ts` (`getValidSession`), used by `requireSession`, the proxy and the login and change-password pages, so they cannot disagree (a disagreement is a redirect loop for deactivated users).
+- [A-04] The proxy now validates the session against the database (it runs on Node), not just the cookie, so the forced password change and deactivation are enforced on pages. Cost: one session lookup per page request, fine at KIT's size.
+- [A-04] `requireSession(req, { allowPasswordChangePending })` answers 403 `PASSWORD_CHANGE_REQUIRED` by default, so every route is blocked until the password is changed; only `GET /me` and `POST /me/password` opt out. `requirePermission` keeps its signature and inherits the block.
+- [A-04] `POST /me/password` returns 204 and forwards Better Auth's fresh session cookie (other sessions are revoked); the new password must differ from the current one; a wrong current password is 400 with `fieldErrors.currentPassword`.
+- [A-04] Changing the password starts a new session, so it also restarts the 7-day absolute timer.
+- [A-04] Fixed an earlier deviation: validation errors now return `details: { fieldErrors, formErrors }` as `openapi.yaml` says (was `details.issues`).
+- [A-04] GAP: only sign-in has the failed-attempt lockout; guessing the current password on `POST /me/password` needs an already valid session and is not counted.

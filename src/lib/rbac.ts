@@ -1,7 +1,6 @@
 import type { Role } from '@/generated/prisma/enums';
-import { auth } from '@/lib/auth';
 import { ApiError } from '@/lib/api/errors';
-import { db } from '@/lib/db';
+import { getValidSession } from '@/lib/session';
 
 // The only place role names appear. Code everywhere else asks `can()` or `requirePermission()`.
 // Source: docs/auth.md section 3 (frozen). Add a permission here only through a lead-approved PR.
@@ -65,37 +64,35 @@ export type AppSession = {
   mustChangePassword: boolean;
 };
 
-export const ABSOLUTE_SESSION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days, whatever the activity
+export { ABSOLUTE_SESSION_MS } from '@/lib/session';
 
-function isRole(value: unknown): value is Role {
-  return typeof value === 'string' && Object.hasOwn(ROLE_PERMISSIONS, value);
-}
+export type RequireSessionOptions = {
+  /**
+   * Only GET /me and POST /me/password set this: they must work while the user still has to
+   * change the password. Every other route is blocked until the password is changed (PRT-03).
+   */
+  allowPasswordChangePending?: boolean;
+};
 
-/** Returns the signed-in user's session, or throws 401. */
-export async function requireSession(req: Request): Promise<AppSession> {
-  const result = await auth.api.getSession({ headers: req.headers });
-  if (!result) {
+/** Returns the signed-in user's session, or throws 401 (no usable session) or 403 (password change pending). */
+export async function requireSession(
+  req: Request,
+  options: RequireSessionOptions = {},
+): Promise<AppSession> {
+  const valid = await getValidSession(req.headers);
+  if (!valid) {
     throw new ApiError('UNAUTHENTICATED', 'Sign in required.');
   }
-
-  const { user, session } = result;
-
-  // Absolute timeout (docs/auth.md section 1): the 8 h idle timeout slides, this one does not.
-  // An old session is deleted so the cookie stops working everywhere.
-  if (Date.now() - new Date(session.createdAt).getTime() > ABSOLUTE_SESSION_MS) {
-    await db.session.deleteMany({ where: { id: session.id } });
-    throw new ApiError('UNAUTHENTICATED', 'Sign in required.');
-  }
-
-  // A deactivated user loses access at once, even with a session that was already open.
-  if (user.isActive === false || !isRole(user.role)) {
-    throw new ApiError('UNAUTHENTICATED', 'Sign in required.');
+  if (valid.mustChangePassword && !options.allowPasswordChangePending) {
+    throw new ApiError('FORBIDDEN', 'Change your password to continue.', {
+      reason: 'PASSWORD_CHANGE_REQUIRED',
+    });
   }
   return {
-    userId: user.id,
-    role: user.role,
-    permissions: ROLE_PERMISSIONS[user.role],
-    mustChangePassword: user.mustChangePassword === true,
+    userId: valid.userId,
+    role: valid.role,
+    permissions: ROLE_PERMISSIONS[valid.role],
+    mustChangePassword: valid.mustChangePassword,
   };
 }
 

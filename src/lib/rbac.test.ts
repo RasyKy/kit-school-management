@@ -104,7 +104,7 @@ describe('requireSession()', () => {
 
   it('returns an AppSession with the role permissions', async () => {
     getSession.mockResolvedValue(sessionFor('STUDENT', { mustChangePassword: true }));
-    const session = await requireSession(req);
+    const session = await requireSession(req, { allowPasswordChangePending: true });
     expect(session).toEqual({
       userId: 'u1',
       role: 'STUDENT',
@@ -171,6 +171,40 @@ describe('requirePermission()', () => {
     getSession.mockResolvedValue(sessionFor('TEACHER'));
     await expect(requirePermission(req, 'feedback.view_own')).rejects.toMatchObject({
       status: 403,
+    });
+  });
+});
+
+describe('requireSession() forced password change (PRT-03)', () => {
+  it('PRT-03 returns 403 PASSWORD_CHANGE_REQUIRED while the password change is pending', async () => {
+    getSession.mockResolvedValue(sessionFor('STUDENT', { mustChangePassword: true }));
+    await expect(requireSession(req)).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+      details: { reason: 'PASSWORD_CHANGE_REQUIRED' },
+    });
+  });
+
+  it('PRT-03 blocks requirePermission too, even for a permission the user holds', async () => {
+    getSession.mockResolvedValue(sessionFor('STUDENT', { mustChangePassword: true }));
+    await expect(requirePermission(req, 'timetable.view_own')).rejects.toMatchObject({
+      status: 403,
+      details: { reason: 'PASSWORD_CHANGE_REQUIRED' },
+    });
+  });
+
+  it('PRT-03 GET /me and POST /me/password opt out, and still see mustChangePassword', async () => {
+    getSession.mockResolvedValue(sessionFor('STUDENT', { mustChangePassword: true }));
+    await expect(requireSession(req, { allowPasswordChangePending: true })).resolves.toMatchObject({
+      userId: 'u1',
+      mustChangePassword: true,
+    });
+  });
+
+  it('PRT-03 401 still wins over 403 when there is no session', async () => {
+    getSession.mockResolvedValue(null);
+    await expect(requireSession(req, { allowPasswordChangePending: true })).rejects.toMatchObject({
+      status: 401,
     });
   });
 });
