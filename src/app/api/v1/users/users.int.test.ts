@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- test helpers read loosely typed JSON bodies */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PATCH, GET as getUser } from '@/app/api/v1/users/[id]/route';
 import { POST as resetPassword } from '@/app/api/v1/users/[id]/reset-password/route';
@@ -226,7 +227,8 @@ describe('POST /users (PRT-05)', () => {
   });
 
   it('PRT-05 returns 400 with fieldErrors when the student code is missing or not allowed', async () => {
-    const { studentCode: _omit, ...noCode } = body;
+    const noCode: Record<string, unknown> = { ...body };
+    delete noCode.studentCode;
     const missing = await post(noCode);
     expect(missing.status).toBe(400);
     expect((await json(missing)).error.details.fieldErrors.studentCode).toEqual([

@@ -44,7 +44,8 @@ describe('createUserSchema (PRT-05)', () => {
   });
 
   it('PRT-05 a student needs a student code', () => {
-    const { studentCode: _omit, ...noCode } = student;
+    const noCode: Record<string, unknown> = { ...student };
+    delete noCode.studentCode;
     expect(issues(createUserSchema.safeParse(noCode))).toEqual([
       'studentCode: Students need a student code.',
     ]);

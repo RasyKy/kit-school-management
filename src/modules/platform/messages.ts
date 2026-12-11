@@ -53,6 +53,7 @@ export const messages = {
     statusActive: 'Active',
     statusInactive: 'Inactive',
     mustChangeBadge: 'Must change password',
+    you: 'You',
     columns: {
       name: 'Name',
       email: 'Email',
