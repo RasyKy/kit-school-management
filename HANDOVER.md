@@ -13,6 +13,7 @@ Notes for whoever runs this system after the capstone. Kept short and updated wi
 - Email and password only. Admins create accounts (self sign-up is off).
 - Lockout: the 6th failed sign-in for the same email within 15 minutes is refused (HTTP 429) until the window passes. State is in the `LoginThrottle` table; to unlock someone early delete their row (key = lower-cased email).
 - Sessions: 8 hours idle timeout (sliding) and 7 days absolute. Deactivating a user ends their access on the next request.
+- Passwords: accounts created or reset by an admin must change the password at first sign-in (every page redirects to `/change-password`, every API route answers 403 `PASSWORD_CHANGE_REQUIRED` until done). Changing a password signs out the user's other devices.
 - Known limit: the per-IP limiter of the auth library is inactive because IP addresses are deliberately not stored. If KIT wants per-IP limiting, put it at the reverse proxy.
 
 ## Settings that change behaviour

@@ -55,11 +55,17 @@ describe('core seed: demo accounts (NFR-01)', () => {
     }
   });
 
-  it('NFR-01 newuser signs in with the temporary password and must change it', async () => {
+  it('NFR-01 newuser signs in with the temporary password and must change it (PRT-03)', async () => {
     const cookie = await signInCookie('newuser@kit.example', 'Temp1234!');
-    expect(await requireSession(requestWithCookie(cookie))).toMatchObject({
+    const req = requestWithCookie(cookie);
+    expect(await requireSession(req, { allowPasswordChangePending: true })).toMatchObject({
       role: 'STUDENT',
       mustChangePassword: true,
+    });
+    // Everything except /me and /me/password is blocked until the password is changed.
+    await expect(requireSession(req)).rejects.toMatchObject({
+      status: 403,
+      details: { reason: 'PASSWORD_CHANGE_REQUIRED' },
     });
   });
 

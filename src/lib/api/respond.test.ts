@@ -93,7 +93,8 @@ describe('withErrors', () => {
     const text = await res.text();
     expect(res.status).toBe(400);
     expect(JSON.parse(text).error.code).toBe('VALIDATION');
-    expect(Array.isArray(JSON.parse(text).error.details.issues)).toBe(true);
+    expect(JSON.parse(text).error.details.fieldErrors).toMatchObject({ title: expect.any(Array) });
+    expect(JSON.parse(text).error.details.formErrors).toEqual(expect.any(Array));
     expect(text).not.toContain('super-secret-value');
   });
 

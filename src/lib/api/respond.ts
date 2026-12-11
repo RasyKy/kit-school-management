@@ -1,4 +1,4 @@
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { ApiError, ERROR_STATUS, type ErrorCode } from '@/lib/api/errors';
 
 // Response shapes from docs/openapi.yaml: { data }, list { data, page, pageSize, total },
@@ -27,11 +27,12 @@ export function errorResponse(
   return Response.json({ error }, { status: ERROR_STATUS[code] });
 }
 
-/** Zod issues reduced to path, message and code. The submitted value is never echoed back. */
+/**
+ * openapi "Validation": details.fieldErrors maps each field to its messages (formErrors holds the
+ * ones not tied to a field). Only messages are returned, never the submitted values.
+ */
 function zodDetails(err: ZodError): Record<string, unknown> {
-  return {
-    issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message, code: i.code })),
-  };
+  return { ...z.flattenError(err) };
 }
 
 type Handler<C> = (req: Request, ctx: C) => Promise<Response>;

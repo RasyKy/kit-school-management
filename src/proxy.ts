@@ -1,43 +1,50 @@
-import { getSessionCookie } from 'better-auth/cookies';
 import { NextResponse, type NextRequest } from 'next/server';
+import { getValidSession } from '@/lib/session';
 
-// Next 16 "proxy" (formerly middleware). It runs before every page request.
+// Next 16 "proxy" (formerly middleware). It runs on Node before every page request.
 //
-// This is only an optimistic check: it looks for the session cookie, it does not validate it.
-// The real check stays server-side (requireSession / requirePermission, server components).
-// What it buys us: a signed-out visitor never gets a protected page, and `no-store` stops the
-// browser from restoring a protected page from its back/forward cache after logout (PRT-02).
+// - A visitor without a usable session (none, expired, deactivated user) goes to /login and comes
+//   back to the page afterwards (?next=).
+// - A user who still has to change the password is sent to /change-password until done (PRT-03).
+// - Protected pages are `no-store`, so the browser never restores one from its back/forward cache
+//   after logout (PRT-02).
+//
+// API routes are not covered here: they answer 401 / 403 themselves through requireSession.
+// TODO(C-09): reject POST/PUT/PATCH/DELETE to /api/v1/* whose Origin is not BETTER_AUTH_URL.
 
 const PUBLIC_PATHS = new Set(['/', '/login', '/logout']);
+export const CHANGE_PASSWORD_PATH = '/change-password';
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.has(pathname);
 }
 
-export function proxy(request: NextRequest): NextResponse {
-  const { pathname, search } = request.nextUrl;
-
-  // TODO(A-04): while user.mustChangePassword is true, redirect pages to /change-password.
-  // TODO(C-09): reject POST/PUT/PATCH/DELETE to /api/v1/* whose Origin is not BETTER_AUTH_URL.
-
-  if (isPublicPath(pathname)) {
-    const response = NextResponse.next();
-    // The sign-in and sign-out pages must not be restored from cache either.
-    if (pathname !== '/') response.headers.set('Cache-Control', 'no-store');
-    return response;
-  }
-
-  if (!getSessionCookie(request)) {
-    const login = new URL('/login', request.url);
-    login.searchParams.set('next', `${pathname}${search}`);
-    const response = NextResponse.redirect(login);
-    response.headers.set('Cache-Control', 'no-store');
-    return response;
-  }
-
-  const response = NextResponse.next();
+function noStore(response: NextResponse): NextResponse {
   response.headers.set('Cache-Control', 'no-store');
   return response;
+}
+
+export async function proxy(request: NextRequest): Promise<NextResponse> {
+  const { pathname, search } = request.nextUrl;
+
+  if (isPublicPath(pathname)) {
+    // The sign-in and sign-out pages must not be restored from cache either.
+    const response = NextResponse.next();
+    return pathname === '/' ? response : noStore(response);
+  }
+
+  const session = await getValidSession(request.headers);
+  if (!session) {
+    const login = new URL('/login', request.url);
+    login.searchParams.set('next', `${pathname}${search}`);
+    return noStore(NextResponse.redirect(login));
+  }
+
+  if (session.mustChangePassword && pathname !== CHANGE_PASSWORD_PATH) {
+    return noStore(NextResponse.redirect(new URL(CHANGE_PASSWORD_PATH, request.url)));
+  }
+
+  return noStore(NextResponse.next());
 }
 
 export const config = {
