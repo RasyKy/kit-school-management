@@ -9,7 +9,7 @@ coverage
 playwright-report
 test-results
 src/generated
-e2e
-tests
 *.log
 .vscode
+# tests/ and e2e/ are NOT ignored: `next build` type-checks every .ts file, and the test files in src/
+# import from tests/. They are only used in the build stage and never reach the final image.
