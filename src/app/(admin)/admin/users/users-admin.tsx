@@ -40,6 +40,7 @@ import { apiErrorMessage } from '@/lib/api/client-errors';
 import type { components } from '@/lib/api/schema';
 import { messages } from '@/modules/platform/messages';
 import type { CohortOption } from '@/modules/platform/service';
+import { ImportDialog } from './import-dialog';
 import { TemporaryPasswordDialog } from './temporary-password-dialog';
 import { UserFormDialog } from './user-form-dialog';
 
@@ -81,6 +82,8 @@ export function UsersAdmin({
   const failed = result.failed && !loading;
   const reload = () => setReloadCount((n) => n + 1);
 
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRun, setImportRun] = useState(0);
   const [formTarget, setFormTarget] = useState<'create' | User | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [confirming, setConfirming] = useState(false);
@@ -268,18 +271,31 @@ export function UsersAdmin({
         title={t.title}
         description={t.description}
         action={
-          <Button
-            type="button"
-            onClick={() => setFormTarget('create')}
-            data-testid="users-new-button"
-          >
-            {t.newUser}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setImportRun((n) => n + 1); // a new key: every opening starts from step 1
+                setImportOpen(true);
+              }}
+              data-testid="users-import-button"
+            >
+              {t.importButton}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setFormTarget('create')}
+              data-testid="users-new-button"
+            >
+              {t.newUser}
+            </Button>
+          </div>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_12rem_12rem]">
-        <Field>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Field className="sm:col-span-2">
           <FieldLabel htmlFor="users-search">{t.searchLabel}</FieldLabel>
           <Input
             id="users-search"
@@ -504,6 +520,16 @@ export function UsersAdmin({
       </AlertDialog>
 
       <TemporaryPasswordDialog shown={shownPassword} onClose={() => setShownPassword(null)} />
+
+      <ImportDialog
+        key={importRun}
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(created) => {
+          if (created > 0) toast.success(t.toastImported);
+          reload();
+        }}
+      />
     </main>
   );
 }

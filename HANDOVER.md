@@ -38,4 +38,4 @@ Notes for whoever runs this system after the capstone. Kept short and updated wi
 - Admins manage accounts at `/admin/users`: create, edit, deactivate or reactivate, reset password, search and filter. There is no delete: deactivating keeps the history and signs the person out at once.
 - A new or reset account gets a temporary password shown **once**. If it is lost, reset the password again. The person must change it at first sign-in.
 - You cannot deactivate, demote or reset your own account; ask another admin. A teacher who still teaches sections cannot change role until the sections are reassigned.
-- To import many users from Excel see the imports section above (ticket A-09).
+- To add many people at once use **Import from Excel** on the same page: download the template, fill in one person per row, choose the file and press Check file. Every row is shown as OK or Error with its reasons, and nothing is saved until you press Import. Afterwards download the temporary passwords file immediately: it cannot be produced again (reset a password to get a new one). Importing 2,000 people takes about a minute.
