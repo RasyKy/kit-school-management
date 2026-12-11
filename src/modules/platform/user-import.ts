@@ -2,7 +2,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { Role } from '@/generated/prisma/enums';
-import { ApiError } from '@/lib/api/errors';
+import { importFileApiError } from '@/lib/api/import-errors';
 import { audit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import {
@@ -308,12 +308,7 @@ export async function importUsers(
   try {
     table = await readTable(file, USER_IMPORT_COLUMNS);
   } catch (err) {
-    if (err instanceof ImportFileError) {
-      throw new ApiError('VALIDATION', err.message, {
-        fieldErrors: { file: err.messages },
-        formErrors: [],
-      });
-    }
+    if (err instanceof ImportFileError) throw importFileApiError(err);
     throw err;
   }
 

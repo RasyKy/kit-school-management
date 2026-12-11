@@ -164,6 +164,7 @@ export const messages = {
     importNothingValid: 'No row can be imported. Fix the errors in your file and check it again.',
     importRowLabel: (row: number) => `Row ${row}`,
     importUnnamed: '(no name)',
+    importWarning: 'Warning',
     importCsvFile: 'kit-new-user-passwords.csv',
     importCsvHeader: ['name', 'email', 'role', 'temporaryPassword'],
     importGenericError: 'The file could not be checked. Please try again.',
@@ -216,5 +217,99 @@ export const messages = {
     toastDeactivated: 'User deactivated.',
     toastReactivated: 'User reactivated.',
     toastReset: 'Password reset.',
+  },
+  timetable: {
+    // Page (A-10, SCH-12)
+    title: 'Timetable import',
+    description:
+      'Add many class sessions at once from an Excel (.xlsx) or CSV file. Every row is checked for clashes before anything is saved.',
+    termLabel: 'Term',
+    termCurrent: (name: string) => `${name} (current)`,
+    noTerms: 'There is no term yet. Create a term first, then come back.',
+    stepTemplate: '1. Download the template and fill in one class session per row.',
+    downloadTemplate: 'Download the template',
+    stepFile: '2. Choose the filled-in file (.xlsx or .csv).',
+    check: 'Check file',
+    checking: 'Checking…',
+    fileRequired: 'Choose a file first.',
+    chooseAnother: 'Choose another file',
+    previewTitle: 'Check the rows',
+    previewSummary: (ok: number, bad: number) =>
+      `${ok === 1 ? '1 session is ready' : `${ok} sessions are ready`}, ${bad === 1 ? '1 row has' : `${bad} rows have`} errors and will be skipped.`,
+    nothingValid: 'No row can be imported. Fix the errors in your file and check it again.',
+    importNow: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
+    importing: 'Importing…',
+    doneTitle: 'Import finished',
+    doneSummary: (saved: number, skipped: number) =>
+      `${saved === 1 ? '1 session was' : `${saved} sessions were`} saved${skipped > 0 ? `, ${skipped === 1 ? '1 row was' : `${skipped} rows were`} skipped` : ''}.`,
+    startOver: 'Import another file',
+    genericError: 'The file could not be checked. Please try again.',
+    unnamed: '(no course)',
+    warningLabel: 'Warning',
+    toastImported: 'Timetable import finished.',
+
+    // Messages about one row (returned by the API, shown in the preview)
+    rowCourseMissing: 'Enter the course code.',
+    rowCourseUnknown: (code: string) => `The course ${code} does not exist. Create it first.`,
+    rowLabelMissing: 'Enter the section label, for example A.',
+    rowLabelTooLong: 'The section label must be at most 20 characters.',
+    rowDayMissing: 'Enter the day: Mon to Sat.',
+    rowStartMissing: 'Enter the start time, for example 08:00.',
+    rowEndMissing: 'Enter the end time, for example 09:30.',
+    rowHours: 'Classes run from 07:00 to 21:00.',
+    rowGrid: 'Times must be on the 15 minute grid, for example 08:00, 08:15 or 08:30.',
+    rowEndAfterStart: 'The end time must be after the start time.',
+    rowRoomMissing: 'Enter the room code.',
+    rowRoomUnknown: (code: string) => `The room ${code} does not exist.`,
+    rowRoomInactive: (code: string) => `The room ${code} is not in use any more.`,
+    rowTeacherMissing: 'Enter the teacher email.',
+    rowTeacherUnknown: (email: string) => `No user has the email ${email}.`,
+    rowTeacherNotTeacher: (email: string) => `${email} is not a teacher.`,
+    rowTeacherInactive: (email: string) => `${email} is deactivated.`,
+    rowCohortUnknown: (name: string) => `The cohort "${name}" does not exist.`,
+    rowCapacityInvalid: 'The capacity must be a whole number from 1 to 1000.',
+    rowSectionTeacher: (section: string) =>
+      `The section ${section} already exists with a different teacher.`,
+    rowSectionTeacherInFile: (section: string, row: number) =>
+      `The section ${section} has a different teacher on row ${row} of the file.`,
+    rowSameAsRow: (row: number) => `This is the same session as row ${row}.`,
+    conflictRoom: (room: string, section: string, when: string) =>
+      `Room ${room} is already booked by ${section} on ${when}.`,
+    conflictTeacher: (section: string, when: string, room: string) =>
+      `The teacher already teaches ${section} on ${when} in ${room}.`,
+    conflictCohort: (section: string, when: string, room: string) =>
+      `The cohort already has ${section} on ${when} in ${room}.`,
+    conflictStudents: (count: number, section: string, when: string) =>
+      count === 1
+        ? `1 student is also in ${section} on ${when}.`
+        : `${count} students are also in ${section} on ${when}.`,
+    warnCapacity: (room: string, capacity: number, enrolled: number) =>
+      `Room ${room} holds ${capacity} but ${enrolled} students are enrolled.`,
+    rowSaveFailed: 'This row could not be saved. Check it and import again.',
+    scheduleNotReady:
+      'The timetable cannot be saved yet: the schedule part of the system is not installed. Nothing was saved. You can still check your file.',
+    termNotFound: 'That term does not exist.',
+    noCurrentTerm: 'There is no current term. Choose a term or set one as current first.',
+
+    // Template
+    templateSheet: 'Timetable',
+    templateInstructions: [
+      'Fill in one weekly class session per row, under the header row. Do not rename or delete the header cells.',
+      'The course and the room must already exist; the teacher must be an active teacher. A section that does not exist yet is created for you.',
+      'Times are 24 hour times on the 15 minute grid between 07:00 and 21:00, for example 08:00 or 14:15. Classes run Monday to Saturday.',
+      'Every row is checked for room, teacher and cohort clashes, against the timetable and against the other rows of the file.',
+      'Choose the term when you upload; it defaults to the current term.',
+      'Upload the file in Timetable import. You see every row as OK or Error before anything is saved.',
+    ],
+    templateCourse: 'Code of an existing course.',
+    templateLabel: 'Section label. A new section is created if it does not exist yet.',
+    templateDay: 'Day of the class: Mon to Sat (or 1 to 6).',
+    templateStart: 'Start time, 24 hour, for example 08:00.',
+    templateEnd: 'End time, 24 hour, for example 09:30.',
+    templateRoom: 'Code of an existing, active room.',
+    templateTeacher: 'Email of an active teacher.',
+    templateCohort: 'Optional: the exact name of an existing cohort that attends this section.',
+    templateCapacity:
+      'Optional: seats for a new section. Defaults to the cohort size, else the room size.',
   },
 } as const;

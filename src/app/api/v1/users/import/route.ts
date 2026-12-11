@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/api/errors';
+import { missingFileApiError } from '@/lib/api/import-errors';
 import { noStore, ok, withErrors } from '@/lib/api/respond';
 import { MAX_IMPORT_BYTES } from '@/lib/import';
 import { requirePermission } from '@/lib/rbac';
@@ -6,10 +6,6 @@ import { messages } from '@/modules/platform/messages';
 import { importUsers } from '@/modules/platform/user-import';
 
 export const dynamic = 'force-dynamic';
-
-function fileProblem(message: string): ApiError {
-  return new ApiError('VALIDATION', message, { fieldErrors: { file: [message] }, formErrors: [] });
-}
 
 // POST /api/v1/users/import: multipart form with `file` (.xlsx or .csv) and `dryRun`.
 // dryRun=true checks every row and saves nothing; otherwise the OK rows are created. The answer
@@ -21,12 +17,12 @@ export const POST = withErrors(async (req) => {
   try {
     form = await req.formData();
   } catch {
-    throw fileProblem(messages.users.importNotMultipart);
+    throw missingFileApiError(messages.users.importNotMultipart);
   }
   const file = form.get('file');
   if (!(file instanceof File) || file.size === 0)
-    throw fileProblem(messages.users.importFileRequiredApi);
-  if (file.size > MAX_IMPORT_BYTES) throw fileProblem(messages.users.importTooBig);
+    throw missingFileApiError(messages.users.importFileRequiredApi);
+  if (file.size > MAX_IMPORT_BYTES) throw missingFileApiError(messages.users.importTooBig);
 
   const dryRun = form.get('dryRun') === 'true';
   const bytes = new Uint8Array(await file.arrayBuffer());
