@@ -44,8 +44,8 @@ COPY --chown=node:node prisma ./prisma
 COPY --chown=node:node prisma.config.ts package.json ./
 # Start-up step (first admin or demo data on an empty database) and what it imports.
 COPY --from=build --chown=node:node /app/src/generated ./src/generated
-COPY --chown=node:node src/lib/passwords.ts ./src/lib/passwords.ts
-COPY --chown=node:node scripts/bootstrap.ts ./scripts/bootstrap.ts
+COPY --chown=node:node src/lib/passwords.ts src/lib/auth-throttle-rules.ts ./src/lib/
+COPY --chown=node:node scripts/bootstrap.ts scripts/reset-admin.ts ./scripts/
 
 USER node
 EXPOSE 3000
