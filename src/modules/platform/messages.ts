@@ -1,4 +1,5 @@
 // All UI strings for the platform module (kept in one place so Khmer can be added later).
+// Functions are used where a sentence needs a name or a number: whole sentences, never glued pieces.
 export const messages = {
   nav: {
     users: 'Users',
@@ -38,5 +39,117 @@ export const messages = {
     currentWrong: 'The current password is not correct.',
     genericError: 'The password could not be changed. Please try again.',
     signOut: 'Sign out',
+  },
+  users: {
+    // Page
+    title: 'Users',
+    description: 'Create accounts, change roles, deactivate people who left and reset passwords.',
+    newUser: 'New user',
+    searchLabel: 'Search',
+    searchPlaceholder: 'Name, email or student code',
+    roleFilterLabel: 'Role',
+    statusFilterLabel: 'Status',
+    filterAll: 'All',
+    statusActive: 'Active',
+    statusInactive: 'Inactive',
+    mustChangeBadge: 'Must change password',
+    you: 'You',
+    columns: {
+      name: 'Name',
+      email: 'Email',
+      role: 'Role',
+      studentCode: 'Student code',
+      cohort: 'Cohort',
+      status: 'Status',
+      actions: 'Actions',
+    },
+    roles: { STUDENT: 'Student', TEACHER: 'Teacher', ADMIN: 'Admin' },
+    noCohort: 'No cohort',
+    loading: 'Loading users',
+    emptyTitle: 'No users found',
+    emptyDescription: 'Try a different search or filter, or create a new user.',
+    loadErrorTitle: 'Could not load users',
+    loadErrorDescription: 'Check your connection and try again.',
+    retry: 'Try again',
+    previous: 'Previous',
+    next: 'Next',
+    pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
+    total: (count: number) => (count === 1 ? '1 user' : `${count} users`),
+    rowActions: (name: string) => `Actions for ${name}`,
+
+    // Form
+    createTitle: 'New user',
+    editTitle: 'Edit user',
+    createDescription: 'A temporary password is created and shown once.',
+    editDescription: 'Changes apply immediately.',
+    nameLabel: 'Full name',
+    emailLabel: 'Email',
+    emailLockedHint: 'The email cannot be changed.',
+    roleLabel: 'Role',
+    studentCodeLabel: 'Student code',
+    studentCodeHint: 'For example KIT26001.',
+    cohortLabel: 'Cohort',
+    cohortHint: 'The group this student belongs to.',
+    cohortNone: 'No cohort',
+    create: 'Create user',
+    creating: 'Creating…',
+    save: 'Save changes',
+    saving: 'Saving…',
+    cancel: 'Cancel',
+    genericError: 'The change could not be saved. Please try again.',
+
+    // Validation (shown on the form and returned by the API)
+    nameRequired: 'Enter the full name.',
+    nameTooLong: 'The name must be at most 120 characters.',
+    emailInvalid: 'Enter a valid email address.',
+    roleRequired: 'Choose a role.',
+    studentCodeRequired: 'Students need a student code.',
+    studentCodeTooLong: 'The student code must be at most 20 characters.',
+    studentCodeNotForRole: 'Only students have a student code.',
+    cohortNotForRole: 'Only students belong to a cohort.',
+    nothingToUpdate: 'Send at least one field to change.',
+
+    // API errors (also shown in the UI)
+    emailTaken: 'A user with this email already exists.',
+    studentCodeTaken: 'This student code is already used.',
+    cohortMissing: 'This cohort does not exist.',
+    notFound: 'User not found.',
+    cannotChangeOwnAccess: 'You cannot deactivate or demote your own account.',
+    teacherHasSections: (count: number) =>
+      count === 1
+        ? 'This teacher still teaches 1 section. Reassign it first.'
+        : `This teacher still teaches ${count} sections. Reassign them first.`,
+    cannotResetOwnPassword: 'To change your own password, use the change password page.',
+
+    // Row actions and confirmations
+    edit: 'Edit',
+    deactivate: 'Deactivate',
+    reactivate: 'Reactivate',
+    resetPassword: 'Reset password',
+    deactivateTitle: (name: string) => `Deactivate ${name}?`,
+    deactivateBody: 'They are signed out now and cannot sign in until you reactivate them.',
+    deactivateConfirm: 'Deactivate',
+    reactivateTitle: (name: string) => `Reactivate ${name}?`,
+    reactivateBody: 'They will be able to sign in again with their current password.',
+    reactivateConfirm: 'Reactivate',
+    resetTitle: (name: string) => `Reset the password of ${name}?`,
+    resetBody:
+      'A new temporary password is created. They are signed out everywhere and must change it the next time they sign in.',
+    resetConfirm: 'Reset password',
+
+    // Temporary password dialog
+    tempTitle: 'Temporary password',
+    tempBody: (name: string) => `Give this password to ${name}. It is shown only once.`,
+    tempLabel: 'Temporary password',
+    tempCopy: 'Copy',
+    tempCopied: 'Copied',
+    tempDone: 'Done',
+
+    // Toasts
+    toastCreated: 'User created.',
+    toastSaved: 'Changes saved.',
+    toastDeactivated: 'User deactivated.',
+    toastReactivated: 'User reactivated.',
+    toastReset: 'Password reset.',
   },
 } as const;
