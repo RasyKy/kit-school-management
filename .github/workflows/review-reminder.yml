@@ -1,0 +1,42 @@
+# Ticket A-12 (NFR-15): no pull request waits more than 24 hours for a review.
+# - Every 6 hours: a PR with no review after 24 hours gets the label "review-overdue" and one
+#   comment that tags the lead. Draft PRs are skipped. The rules are in scripts/github/overdue-reviews.mjs.
+# - When anyone submits a review, the label is removed again.
+name: Review reminder
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  overdue:
+    if: github.event_name != 'pull_request_review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/github/overdue-reviews.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REVIEW_LEAD: ${{ github.repository_owner }}
+
+  clear:
+    if: github.event_name == 'pull_request_review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Nothing to remove when the label is not there; that is fine.
+      - run: gh pr edit "$PR_NUMBER" --remove-label review-overdue || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

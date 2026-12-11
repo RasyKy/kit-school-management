@@ -1,10 +1,56 @@
-# Source: the ownership table in CLAUDE.md. The LAST matching line wins, so put general rules first
-# and more specific ones after them.
+# Source: the ownership table in CLAUDE.md. The LAST matching line wins, so general rules come first
+# and more specific ones after them. GitHub asks the owner of the changed files to review.
 #
-# Only the lead (A) is listed for now, so every path is owned by @RasyKy and GitHub requests that
-# review automatically. When teammates join, add one line per folder they own after this one, for
-# example:
-#   /src/modules/schedule/   @their-github-login
-# using the folder lists for B (schedule), C (feedback, security, ops) and D (portal, UX, QA) in
-# CLAUDE.md, and the sections of docs/setup/GITHUB-STEPS.md step 1.
-*   @RasyKy
+# A (lead)  @RasyKy                   platform, design system, imports
+# B         @Sophanyrauth             schedule        (Chhan Sophanyrauth)
+# C         @limhokan24-glitch        feedback, security, ops   (Lim Hokan)
+# D         @Sophorn-Sok              portal, UX, QA  (Sok Sophorn)
+# Matched by the names on their GitHub profiles; fix a line here if a login changes.
+
+# --- A: everything not listed below (platform, design system, imports, .github, Docker, docs) ---
+*                                          @RasyKy
+
+# --- B: schedule ---
+/src/modules/schedule/                     @Sophanyrauth
+/src/app/(portal)/schedule/                @Sophanyrauth
+/src/app/(admin)/admin/terms/              @Sophanyrauth
+/src/app/(admin)/admin/cohorts/            @Sophanyrauth
+/src/app/(admin)/admin/rooms/              @Sophanyrauth
+/src/app/(admin)/admin/courses/            @Sophanyrauth
+/src/app/(admin)/admin/sections/           @Sophanyrauth
+/src/app/(admin)/admin/conflicts/          @Sophanyrauth
+/src/app/api/v1/terms/                     @Sophanyrauth
+/src/app/api/v1/cohorts/                   @Sophanyrauth
+/src/app/api/v1/rooms/                     @Sophanyrauth
+/src/app/api/v1/courses/                   @Sophanyrauth
+/src/app/api/v1/sections/                  @Sophanyrauth
+/src/app/api/v1/sessions/                  @Sophanyrauth
+/src/app/api/v1/timetable/                 @Sophanyrauth
+/src/app/api/v1/conflicts/                 @Sophanyrauth
+/prisma/seed/schedule.ts                   @Sophanyrauth
+
+# --- C: feedback, security, ops ---
+/src/modules/feedback/                     @limhokan24-glitch
+/src/app/(portal)/feedback/                @limhokan24-glitch
+/src/app/(admin)/admin/feedback/           @limhokan24-glitch
+/src/app/api/v1/feedback/                  @limhokan24-glitch
+/prisma/seed/feedback.ts                   @limhokan24-glitch
+/src/lib/logger.ts                         @limhokan24-glitch
+/scripts/backup/                           @limhokan24-glitch
+/scripts/load/                             @limhokan24-glitch
+# next.config.ts stays with A at file level; C owns only its headers() block (reviewers: ask C).
+
+# --- D: portal, UX, QA ---
+/src/modules/portal/                       @Sophorn-Sok
+/src/app/(portal)/dashboard/               @Sophorn-Sok
+/src/app/(portal)/announcements/           @Sophorn-Sok
+/src/app/api/v1/announcements/             @Sophorn-Sok
+/src/app/api/v1/dashboard/                 @Sophorn-Sok
+/src/components/layout/                    @Sophorn-Sok
+/src/components/timetable-grid/            @Sophorn-Sok
+/e2e/                                      @Sophorn-Sok
+/prisma/seed/portal.ts                     @Sophorn-Sok
+/docs/USER_GUIDE.md                        @Sophorn-Sok
+
+# --- A again: paths inside the folders above that belong to the lead (must come last) ---
+/src/app/api/v1/sessions/import/           @RasyKy

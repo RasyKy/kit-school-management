@@ -140,6 +140,7 @@ npm run mock           # Prism mock of the whole API on :4010
 - PR title starts with the ticket ID: `B-05: sessions API with conflict check`. Body links the ticket and lists requirement IDs.
 - Keep PRs under about 400 changed lines. Rebase on `main` every morning.
 - 1 approval + green CI required; squash merge only; no force push to shared branches.
+- Reviews: first review within 24 hours. `.github/CODEOWNERS` requests the right reviewer; a PR with no review after 24 hours gets the label `review-overdue` and the lead is tagged. Checklist and routine: `docs/REVIEW.md`.
 - Never commit `.env`, generated Prisma client, or files outside the owner's folders.
 
 ## Day-0 status
@@ -160,6 +161,7 @@ Other placeholders to replace (search for `TODO(`):
 - `src/lib/rbac.ts`: absolute 7-day session timeout and inactive check (`TODO(A-02)`). Permissions, `can()`, `requireSession`, `requirePermission` are real and tested.
 - `src/lib/audit.ts`: no-op until PRT-11. Call it from admin handlers now.
 - `prisma/seed/core.ts` is done (A-03: demo accounts, users, terms, cohorts; `npm run db:reset` logs in as `admin@kit.example` / `Demo1234!`). `prisma/seed/{schedule,feedback,portal}.ts` are still empty, tickets B-06, C-03, D-04.
+- Done in A-12: `.github/CODEOWNERS` names the three teammates (matched by their GitHub profile names); `.github/workflows/review-reminder.yml` labels and tags the lead when a PR waits 24 hours; `docs/REVIEW.md` is the reviewer checklist.
 - Done in A-11: Docker deploy tested from a clean clone (README "Deploy with Docker"); on an empty database the container creates the first admin (`FIRST_ADMIN_EMAIL`) or loads demo data (`SEED_DEMO=true`) via `scripts/bootstrap.ts`; `scripts/reset-admin.ts` is the rescue; CI builds the image. HANDOVER.md is the operator handbook.
 - Done in A-10 (needs B-07 to be fully live): **Timetable import** at `/admin/timetable-import` (`POST /api/v1/sessions/import`, `GET /api/v1/sessions/import/template`) in `src/modules/platform/timetable-import.ts`; it calls only `checkSessionConflicts` and `createSession` from `@/modules/schedule`. While those are the day-0 stubs, confirming is refused with an honest message. B-07 should honour the optional `capacity` on the draft.
 - Done in A-09: **Import from Excel** on `/admin/users` (`POST /api/v1/users/import` with `dryRun`, `GET /api/v1/users/import/template`), built on `src/lib/import/`; the timetable import (A-10) follows the same pattern in `src/modules/platform/user-import.ts`.
