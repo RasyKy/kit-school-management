@@ -1,10 +1,15 @@
 openapi: 3.1.0
 info:
   title: KIT School System API
-  version: 1.0.0
+  version: 1.1.0
   summary: Frozen REST contract for the KIT School System (SRS section 6).
   description: |
     FROZEN CONTRACT v1.0 (2026-12-09). Changes need a PR reviewed by the team lead.
+
+    v1.1 (2026-12-11, ticket A-06, approved by the lead) is additive only: Excel-first imports.
+    `POST /users/import` also accepts .xlsx and takes a `dryRun` flag; its response gains per-row results
+    (`ImportResult` extends `ImportReport`, so v1.0 readers keep working). New: `GET /users/import/template`,
+    `POST /sessions/import`, `GET /sessions/import/template`.
 
     Conventions (SRS 6.1)
     - Auth: Better Auth session cookie. 401 = no session, 403 = missing permission or not owner.
@@ -333,8 +338,17 @@ paths:
     post:
       tags: [users]
       operationId: importUsers
-      summary: CSV import. Columns name,email,role,studentCode,cohort (cohort = Cohort.name)
-      description: Valid rows are created; invalid or duplicate rows are reported and skipped. Max 2,000 rows.
+      summary: Import users from an Excel (.xlsx) or CSV file, with a dry-run preview
+      description: |
+        Columns: `name`, `email`, `role` (STUDENT, TEACHER or ADMIN), `studentCode` (students only) and
+        `cohort` (an existing Cohort.name, students only). Download the ready-made file from
+        `GET /users/import/template`. Max 5 MB and 2,000 data rows.
+
+        Call it twice with the same file. First with `dryRun=true`: nothing is saved and every row comes
+        back as `ok` or `error` with its messages. Then with `dryRun=false` (the default): rows that are
+        `ok` are created and invalid or duplicate rows are skipped and reported. Each created user gets a
+        random temporary password and `mustChangePassword = true`; it is returned once, in that row's
+        `temporaryPassword`, and never on a dry run.
       x-permission: users.manage
       x-requirements: [PRT-05]
       requestBody:
@@ -345,18 +359,45 @@ paths:
               type: object
               required: [file]
               properties:
-                file: { type: string, contentMediaType: text/csv }
+                file:
+                  type: string
+                  contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                  description: The .xlsx (preferred) or .csv file
+                dryRun:
+                  type: boolean
+                  default: false
+                  description: true = validate only, save nothing, return the row-by-row preview
+            encoding:
+              file:
+                contentType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv
       responses:
         '200':
-          description: Import report
+          description: Per-row result (and the totals of the v1.0 report)
           content:
             application/json:
               schema:
                 type: object
                 required: [data]
                 properties:
-                  data: { $ref: '#/components/schemas/ImportReport' }
+                  data: { $ref: '#/components/schemas/ImportResult' }
         '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/import/template:
+    get:
+      tags: [users]
+      operationId: downloadUserImportTemplate
+      summary: Excel template for the user import
+      description: An .xlsx with the header row, one example row and an Instructions sheet. Contains no real data.
+      x-permission: users.manage
+      x-requirements: [PRT-05]
+      responses:
+        '200':
+          description: The template file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   # ---------------------------------------------------------------- announcements
@@ -1009,6 +1050,81 @@ paths:
                       conflicts: { type: array, items: { $ref: '#/components/schemas/Conflict' } }
                       warnings: { type: array, items: { $ref: '#/components/schemas/CapacityWarning' } }
         '400': { $ref: '#/components/responses/Validation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sessions/import:
+    post:
+      tags: [sessions]
+      operationId: importSessions
+      summary: Import a timetable from an Excel (.xlsx) or CSV file, with a dry-run preview
+      description: |
+        Columns: `courseCode`, `sectionLabel`, `day` (Mon to Sat, a full day name, or 1 to 6), `start` and `end`
+        (HH:mm on the 15-minute grid, 07:00 to 21:00; real Excel time cells are read too), `roomCode`,
+        `teacherEmail`, and optionally `cohort` (Cohort.name) and `capacity`. Download the ready-made file from
+        `GET /sessions/import/template`. Max 5 MB and 2,000 data rows.
+
+        Row rules: the course and the room must exist and the room be active; the teacher must be an active
+        TEACHER. A section that does not exist yet (course + term + label) is created with that teacher and
+        cohort; its capacity is `capacity`, else the cohort's student count, else the room capacity. An
+        existing section must already have the same teacher. Every row is checked with the same conflict
+        rules as `POST /sections/{id}/sessions` (room, teacher, cohort, shared student) against the database
+        AND against the earlier valid rows of the same file. A clash is a row error that names the other
+        section, time and room. An over-capacity room is an `ok` row with a warning.
+
+        Use it like `POST /users/import`: first with `dryRun=true` (nothing is saved, every row is `ok` or
+        `error`), then with `dryRun=false` (the default), which saves only the rows that are `ok`.
+      x-permission: schedule.manage
+      x-requirements: [SCH-12]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                  description: The .xlsx (preferred) or .csv file
+                termId:
+                  type: string
+                  description: Term to import into. Defaults to the current term.
+                dryRun:
+                  type: boolean
+                  default: false
+                  description: true = validate only, save nothing, return the row-by-row preview
+            encoding:
+              file:
+                contentType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv
+      responses:
+        '200':
+          description: Per-row result (and the totals of the v1.0 report)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ImportResult' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sessions/import/template:
+    get:
+      tags: [sessions]
+      operationId: downloadSessionImportTemplate
+      summary: Excel template for the timetable import
+      description: An .xlsx with the header row, one example row and an Instructions sheet. Contains no real data.
+      x-permission: schedule.manage
+      x-requirements: [SCH-12]
+      responses:
+        '200':
+          description: The template file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /sessions/{id}:
     parameters:
@@ -1769,6 +1885,40 @@ components:
             properties:
               row: { type: integer, description: 1-based data row (header excluded) }
               message: { type: string }
+
+    ImportRowResult:
+      type: object
+      required: [row, status, errors, values]
+      properties:
+        row: { type: integer, description: 1-based data row (header excluded) }
+        status: { type: string, enum: [ok, error] }
+        errors:
+          type: array
+          description: Why the row cannot be saved. Empty when status is ok.
+          items: { type: string }
+        warnings:
+          type: array
+          description: Things to know about a row that is still ok, for example a room over capacity.
+          items: { type: string }
+        values:
+          type: object
+          description: The row as read from the file (trimmed), keyed by column name. Never contains passwords.
+          additionalProperties: { type: [string, number, 'null'] }
+        temporaryPassword:
+          type: string
+          description: Only on a created user (dryRun=false). Shown once; the user must change it at first sign-in.
+    ImportResult:
+      description: |
+        ImportReport plus the per-row results. `created` is how many rows were saved (always 0 on a dry run),
+        `skipped` how many rows are `error`, `errors` the same errors as one entry per message.
+      allOf:
+        - $ref: '#/components/schemas/ImportReport'
+        - type: object
+          required: [dryRun, total, rows]
+          properties:
+            dryRun: { type: boolean }
+            total: { type: integer, description: Data rows in the file }
+            rows: { type: array, items: { $ref: '#/components/schemas/ImportRowResult' } }
 
     # ---- dashboard
     StudentDashboard:

@@ -180,10 +180,38 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * CSV import. Columns name,email,role,studentCode,cohort (cohort = Cohort.name)
-         * @description Valid rows are created; invalid or duplicate rows are reported and skipped. Max 2,000 rows.
+         * Import users from an Excel (.xlsx) or CSV file, with a dry-run preview
+         * @description Columns: `name`, `email`, `role` (STUDENT, TEACHER or ADMIN), `studentCode` (students only) and
+         *     `cohort` (an existing Cohort.name, students only). Download the ready-made file from
+         *     `GET /users/import/template`. Max 5 MB and 2,000 data rows.
+         *
+         *     Call it twice with the same file. First with `dryRun=true`: nothing is saved and every row comes
+         *     back as `ok` or `error` with its messages. Then with `dryRun=false` (the default): rows that are
+         *     `ok` are created and invalid or duplicate rows are skipped and reported. Each created user gets a
+         *     random temporary password and `mustChangePassword = true`; it is returned once, in that row's
+         *     `temporaryPassword`, and never on a dry run.
          */
         post: operations["importUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Excel template for the user import
+         * @description An .xlsx with the header row, one example row and an Instructions sheet. Contains no real data.
+         */
+        get: operations["downloadUserImportTemplate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -529,6 +557,60 @@ export interface paths {
         put?: never;
         /** Dry-run conflict check for the session form (no write) */
         post: operations["checkSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a timetable from an Excel (.xlsx) or CSV file, with a dry-run preview
+         * @description Columns: `courseCode`, `sectionLabel`, `day` (Mon to Sat, a full day name, or 1 to 6), `start` and `end`
+         *     (HH:mm on the 15-minute grid, 07:00 to 21:00; real Excel time cells are read too), `roomCode`,
+         *     `teacherEmail`, and optionally `cohort` (Cohort.name) and `capacity`. Download the ready-made file from
+         *     `GET /sessions/import/template`. Max 5 MB and 2,000 data rows.
+         *
+         *     Row rules: the course and the room must exist and the room be active; the teacher must be an active
+         *     TEACHER. A section that does not exist yet (course + term + label) is created with that teacher and
+         *     cohort; its capacity is `capacity`, else the cohort's student count, else the room capacity. An
+         *     existing section must already have the same teacher. Every row is checked with the same conflict
+         *     rules as `POST /sections/{id}/sessions` (room, teacher, cohort, shared student) against the database
+         *     AND against the earlier valid rows of the same file. A clash is a row error that names the other
+         *     section, time and room. An over-capacity room is an `ok` row with a warning.
+         *
+         *     Use it like `POST /users/import`: first with `dryRun=true` (nothing is saved, every row is `ok` or
+         *     `error`), then with `dryRun=false` (the default), which saves only the rows that are `ok`.
+         */
+        post: operations["importSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Excel template for the timetable import
+         * @description An .xlsx with the header row, one example row and an Instructions sheet. Contains no real data.
+         */
+        get: operations["downloadSessionImportTemplate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -960,6 +1042,32 @@ export interface components {
                 row: number;
                 message: string;
             }[];
+        };
+        ImportRowResult: {
+            /** @description 1-based data row (header excluded) */
+            row: number;
+            /** @enum {string} */
+            status: "ok" | "error";
+            /** @description Why the row cannot be saved. Empty when status is ok. */
+            errors: string[];
+            /** @description Things to know about a row that is still ok, for example a room over capacity. */
+            warnings?: string[];
+            /** @description The row as read from the file (trimmed), keyed by column name. Never contains passwords. */
+            values: {
+                [key: string]: string | number | null;
+            };
+            /** @description Only on a created user (dryRun=false). Shown once; the user must change it at first sign-in. */
+            temporaryPassword?: string;
+        };
+        /**
+         * @description ImportReport plus the per-row results. `created` is how many rows were saved (always 0 on a dry run),
+         *     `skipped` how many rows are `error`, `errors` the same errors as one entry per message.
+         */
+        ImportResult: components["schemas"]["ImportReport"] & {
+            dryRun: boolean;
+            /** @description Data rows in the file */
+            total: number;
+            rows: components["schemas"]["ImportRowResult"][];
         };
         StudentDashboard: {
             /** @constant */
@@ -1735,23 +1843,52 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /** @description The .xlsx (preferred) or .csv file */
                     file: string;
+                    /**
+                     * @description true = validate only, save nothing, return the row-by-row preview
+                     * @default false
+                     */
+                    dryRun?: boolean;
                 };
             };
         };
         responses: {
-            /** @description Import report */
+            /** @description Per-row result (and the totals of the v1.0 report) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["ImportReport"];
+                        data: components["schemas"]["ImportResult"];
                     };
                 };
             };
             400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadUserImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };
     };
@@ -2499,6 +2636,68 @@ export interface operations {
                 };
             };
             400: components["responses"]["Validation"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    importSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description The .xlsx (preferred) or .csv file */
+                    file: string;
+                    /** @description Term to import into. Defaults to the current term. */
+                    termId?: string;
+                    /**
+                     * @description true = validate only, save nothing, return the row-by-row preview
+                     * @default false
+                     */
+                    dryRun?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Per-row result (and the totals of the v1.0 report) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ImportResult"];
+                    };
+                };
+            };
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadSessionImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };
     };
