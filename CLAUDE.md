@@ -11,7 +11,7 @@ Winning criterion is "easiest for KIT to adopt": favour simple, boring, well-doc
 - `docs/seed-plan.md`: dummy data and demo accounts.
 - `prisma/schema.prisma` + `prisma/sql/constraints.sql`: data model.
 - `docs/TASKS.md`: tickets (A-01, B-05, ...), owners, dependencies, definition of done.
-- `docs/design/DESIGN.md`: UI rules and tokens. Read it before any UI work.
+- `docs/design/DESIGN.md`: UI rules and tokens (done in A-05). Read it before any UI work.
 If code and these docs disagree, the docs win. If a doc looks wrong, stop and tell the developer; do not "fix" it in code.
 
 ## Frozen contracts
@@ -113,6 +113,7 @@ const session = await requirePermission(req, 'feedback.view_own'); // 401 no ses
 - Every page has loading, empty and error states. Mobile first: 375 px with no horizontal scroll, then 1440 px.
 - Accessible: labels on every input, visible focus, AA contrast, keyboard-only works.
 - Strings from `messages.ts`, never inline.
+- Shared page patterns in `src/components/patterns/`: `PageHeader` (title row with the one primary action), `LoadingState`, `EmptyState`, `ErrorState`. Colour rules and the accessibility checklist are in `docs/design/DESIGN.md`; text contrast is tested (`tests/design-contrast.test.ts`), so change colours only in `src/app/globals.css` and only through A.
 - Installed shadcn components (`src/components/ui/`, style base-nova on Base UI): alert-dialog, badge, button, card, checkbox, dialog, dropdown-menu, field (replaces the old `form`, which is empty in this style), input, label, select, separator, sheet, skeleton, sonner, table, tabs, textarea.
 
 ## Commands (no Docker needed; developers are on Windows 11)
@@ -161,7 +162,7 @@ Other placeholders to replace (search for `TODO(`):
 - `src/lib/audit.ts`: no-op until PRT-11. Call it from admin handlers now.
 - `prisma/seed/core.ts` is done (A-03: demo accounts, users, terms, cohorts; `npm run db:reset` logs in as `admin@kit.example` / `Demo1234!`). `prisma/seed/{schedule,feedback,portal}.ts` are still empty, tickets B-06, C-03, D-04.
 - Done in A-01 and A-04: `/login`, `/logout`, `/change-password`, `GET /api/v1/me`, `POST /api/v1/me/password` and `src/proxy.ts` (signed-out visitors go to `/login`, a user who must change the password goes to `/change-password`, protected pages are `no-store`). `requireSession` / `requirePermission` answer 403 `PASSWORD_CHANGE_REQUIRED` until the password is changed. `src/proxy.ts` still carries `TODO(C-09)` (CSRF Origin check).
-- Not created yet: `docs/design/DESIGN.md` (A-05), app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/import/` (A-07), `src/lib/logger.ts` (C-09).
+- Not created yet: app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/import/` (A-07), `src/lib/logger.ts` (C-09).
 - Each module's `service.ts` and `schemas.ts` are empty files; `nav.ts` and `messages.ts` hold the first menu entries.
 
 Things to know:
