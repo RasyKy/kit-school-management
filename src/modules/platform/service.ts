@@ -391,6 +391,16 @@ export async function countUsers(): Promise<UserCounts> {
   return counts;
 }
 
+export type TermOption = { id: string; name: string; isCurrent: boolean };
+
+/** Terms for the timetable import's term dropdown, newest first. Read-only: terms belong to the schedule module. */
+export async function listTermOptions(): Promise<TermOption[]> {
+  return db.term.findMany({
+    select: { id: true, name: true, isCurrent: true },
+    orderBy: { startDate: 'desc' },
+  });
+}
+
 export type CohortOption = { id: string; name: string };
 
 /** Cohorts for the student cohort dropdown. Read-only: cohorts are managed by the schedule module. */

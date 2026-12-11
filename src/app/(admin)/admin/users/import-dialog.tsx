@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { ImportRowList } from '@/components/patterns/import-row-list';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,6 +24,24 @@ type ImportRow = components['schemas']['ImportRowResult'];
 type Step = 'choose' | 'preview' | 'done';
 
 const t = messages.users;
+
+const rowLabels = {
+  row: t.importRowLabel,
+  ok: t.importRowOk,
+  error: t.importRowError,
+  warning: t.importWarning,
+};
+
+function describeRow(row: ImportRow) {
+  const detail = [row.values.role, row.values.studentCode, row.values.cohort]
+    .filter((v) => v !== null && v !== undefined && v !== '')
+    .join(' · ');
+  return {
+    title: row.values.name ? String(row.values.name) : t.importUnnamed,
+    subtitle: row.values.email ? String(row.values.email) : undefined,
+    detail: detail || undefined,
+  };
+}
 
 type Props = {
   open: boolean;
@@ -157,7 +175,7 @@ export function ImportDialog({ open, onClose, onImported }: Props) {
                 {t.importNothingValid}
               </p>
             ) : null}
-            <RowList rows={result.rows} />
+            <ImportRowList rows={result.rows} describe={describeRow} labels={rowLabels} />
             {fileError ? (
               <p role="alert" className="text-sm text-destructive">
                 {fileError}
@@ -173,7 +191,12 @@ export function ImportDialog({ open, onClose, onImported }: Props) {
                 {t.importPasswordsNote}
               </p>
             ) : null}
-            <RowList rows={[...created, ...bad]} showPassword />
+            <ImportRowList
+              rows={[...created, ...bad]}
+              describe={describeRow}
+              labels={rowLabels}
+              passwordLabel={t.importPasswordColumn}
+            />
           </div>
         ) : null}
 
@@ -237,65 +260,5 @@ export function ImportDialog({ open, onClose, onImported }: Props) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** One block per row, readable on a phone: no sideways scrolling table. */
-function RowList({ rows, showPassword = false }: { rows: ImportRow[]; showPassword?: boolean }) {
-  return (
-    <ul className="max-h-96 space-y-2 overflow-y-auto pr-1" data-testid="import-rows">
-      {rows.map((row) => {
-        const name = row.values.name ? String(row.values.name) : t.importUnnamed;
-        const detail = [row.values.role, row.values.studentCode, row.values.cohort]
-          .filter((v) => v !== null && v !== undefined && v !== '')
-          .join(' · ');
-        return (
-          <li
-            key={row.row}
-            className="space-y-1 rounded-lg border p-3 text-sm"
-            data-testid="import-row"
-            data-status={row.status}
-            data-row={row.row}
-          >
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-medium">{t.importRowLabel(row.row)}</span>
-              {row.status === 'ok' ? (
-                <Badge variant="outline" className="border-transparent bg-success/10 text-success">
-                  {t.importRowOk}
-                </Badge>
-              ) : (
-                <Badge variant="destructive">{t.importRowError}</Badge>
-              )}
-              <span>{name}</span>
-              {row.values.email ? (
-                <span className="text-muted-foreground">{String(row.values.email)}</span>
-              ) : null}
-            </div>
-            {detail ? <p className="text-xs text-muted-foreground">{detail}</p> : null}
-            {row.errors.length > 0 ? (
-              <ul
-                className="list-disc space-y-0.5 pl-5 text-destructive"
-                data-testid="import-row-errors"
-              >
-                {row.errors.map((message) => (
-                  <li key={message}>{message}</li>
-                ))}
-              </ul>
-            ) : null}
-            {showPassword && row.temporaryPassword ? (
-              <p>
-                <span className="text-muted-foreground">{t.importPasswordColumn}: </span>
-                <code
-                  className="rounded bg-muted px-2 py-0.5 font-mono select-all"
-                  data-testid="import-password"
-                >
-                  {row.temporaryPassword}
-                </code>
-              </p>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

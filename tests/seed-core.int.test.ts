@@ -132,7 +132,12 @@ describe('core seed: dataset (NFR-01)', () => {
   it('NFR-01 gives every user a credential account whose password is hashed', async () => {
     expect(await db.account.count({ where: { providerId: 'credential' } })).toBe(134);
     const accounts = await db.account.findMany({ select: { password: true } });
-    expect(accounts.every((a) => a.password && !a.password.includes('1234'))).toBe(true);
+    // Better Auth's format is "<salt hex>:<key hex>". Checking the shape, not for a substring of the
+    // plain password: a random hash can contain "1234" by chance.
+    expect(accounts.every((a) => /^[0-9a-f]{32}:[0-9a-f]{128}$/.test(a.password ?? ''))).toBe(true);
+    expect(accounts.some((a) => a.password === 'Demo1234!' || a.password === 'Temp1234!')).toBe(
+      false,
+    );
   });
 
   it('NFR-01 is reproducible: wiping and seeding again gives the same people', async () => {

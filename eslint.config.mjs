@@ -64,6 +64,17 @@ const moduleBoundaries = [
       ],
     },
   })),
+  // A path inside another module's folder that belongs to platform (A): the timetable import lives
+  // under src/app/api/v1/sessions/, which is the schedule module's folder. Must come last to win.
+  {
+    files: ['src/app/api/v1/sessions/import/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        internalsOf(moduleNames.filter((other) => other !== 'platform')),
+      ],
+    },
+  },
 ];
 
 const eslintConfig = defineConfig([
