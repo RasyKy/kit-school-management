@@ -89,3 +89,14 @@ One line each, newest at the bottom of its ticket. Format: `[ticket] what was de
 - [A-08] The temporary password dialog only closes with its Done button (Escape and outside clicks are ignored), because the password is shown once. This was caught in browser testing: the stock alert dialog closed on Escape.
 - [A-08] Audit calls (`user.create`, `user.update`, `user.deactivate`, `user.reactivate`, `user.reset_password`) are in place and record field names only; they start recording when PRT-11 fills in `audit()`.
 - [A-08] GAP: no E2E spec for the page (`e2e/` belongs to D, D-09); it was checked in a real browser at 1440 px and 375 px instead.
+
+## A-09
+
+- [A-09] The preview and the real import are the same call with and without `dryRun` (the contract's design), and the file is validated again on confirm, so a row that became invalid in between (someone created that email) is reported as an error instead of being saved wrongly.
+- [A-09] Every problem of a row is reported at once, in plain sentences: bad email, unknown role, missing or not-allowed student code, unknown cohort name (matched ignoring case), and duplicates against existing users and against earlier valid rows of the same file ("already on row 1"). Row numbers match the sheet; blank rows are skipped but counted.
+- [A-09] The same schema as `POST /users` (`createUserSchema`) has the last word on every row, so the two paths cannot disagree about what a valid user is.
+- [A-09] Saving runs as one batch transaction (fast: no per-row round trips), falling back to one row at a time if anything in the batch fails, so one bad row cannot stop the others and the failing row gets its own message. Hashing (about 22 ms per user in parallel on Node's thread pool) dominates: about 45 seconds for the 2,000 row maximum, 2 to 11 seconds for the typical 100 to 500.
+- [A-09] Every created user has their own random temporary password, returned once in the confirm response (`temporaryPassword`, never in `values`, never on a dry run, `Cache-Control: no-store`). The dialog shows them with a "Download passwords (CSV)" button and can only be closed with Close, because the passwords cannot be shown again.
+- [A-09] The passwords CSV neutralises spreadsheet formulas (a name or email starting with `=`, `+`, `-` or `@` gets a leading apostrophe) and has a byte order mark so Excel reads accents correctly. `src/lib/csv-export.ts` is tested.
+- [A-09] Fixed a design-rule slip from A-08: the filter row used an arbitrary Tailwind grid value; it now uses the standard 4 column grid.
+- [A-09] GAP: the extra columns of an uploaded file are ignored without telling the admin (the contract has no field for it). GAP: no committed E2E spec (`e2e/` is D's); the flow was checked in a real browser at 1440 px and 375 px.

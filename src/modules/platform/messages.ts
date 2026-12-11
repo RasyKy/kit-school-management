@@ -145,7 +145,72 @@ export const messages = {
     tempCopied: 'Copied',
     tempDone: 'Done',
 
+    // Import from Excel or CSV (A-09)
+    importButton: 'Import from Excel',
+    importTitle: 'Import users',
+    importDescription:
+      'Add many people at once. Every row is checked first, and nothing is saved until you confirm.',
+    importStepTemplate: '1. Download the template and fill in one person per row.',
+    importDownloadTemplate: 'Download the template',
+    importStepFile: '2. Choose the filled-in file (.xlsx or .csv).',
+    importFileLabel: 'File',
+    importCheck: 'Check file',
+    importChecking: 'Checking…',
+    importFileRequired: 'Choose a file first.',
+    importChooseAnother: 'Choose another file',
+    importPreviewTitle: 'Check the rows',
+    importPreviewSummary: (ok: number, bad: number) =>
+      `${ok === 1 ? '1 row is ready' : `${ok} rows are ready`}, ${bad === 1 ? '1 row has' : `${bad} rows have`} errors and will be skipped.`,
+    importNothingValid: 'No row can be imported. Fix the errors in your file and check it again.',
+    importRowLabel: (row: number) => `Row ${row}`,
+    importUnnamed: '(no name)',
+    importCsvFile: 'kit-new-user-passwords.csv',
+    importCsvHeader: ['name', 'email', 'role', 'temporaryPassword'],
+    importGenericError: 'The file could not be checked. Please try again.',
+    importRowOk: 'OK',
+    importRowError: 'Error',
+    importNow: (count: number) => (count === 1 ? 'Import 1 user' : `Import ${count} users`),
+    importing: 'Importing…',
+    importDoneTitle: 'Import finished',
+    importDoneSummary: (created: number, skipped: number) =>
+      `${created === 1 ? '1 user was' : `${created} users were`} created${skipped > 0 ? `, ${skipped === 1 ? '1 row was' : `${skipped} rows were`} skipped` : ''}.`,
+    importPasswordsNote:
+      'The temporary passwords below are shown only now. Download them and hand them out; each person must change theirs at first sign-in.',
+    importPasswordColumn: 'Temporary password',
+    importDownloadPasswords: 'Download passwords (CSV)',
+    importClose: 'Close',
+    importTooBig: 'The file is too big.',
+
+    // Import: messages about one row (returned by the API, shown in the preview)
+    rowRoleMissing: 'Enter the role: STUDENT, TEACHER or ADMIN.',
+    rowRoleInvalid: 'The role must be STUDENT, TEACHER or ADMIN.',
+    rowCohortUnknown: (name: string) => `The cohort "${name}" does not exist.`,
+    rowEmailTaken: (email: string) => `The email ${email} is already used by an existing user.`,
+    rowEmailInFile: (row: number) => `This email is already on row ${row} of the file.`,
+    rowCodeTaken: (code: string) => `The student code ${code} is already used by an existing user.`,
+    rowCodeInFile: (row: number) => `This student code is already on row ${row} of the file.`,
+    rowSaveFailed: 'This row could not be saved. Check it and import again.',
+    importFileRequiredApi: 'Choose a file to import.',
+    importNotMultipart: 'Send the file as a form upload (multipart/form-data).',
+
+    // Import template (the Instructions sheet)
+    templateSheet: 'Users',
+    templateInstructions: [
+      'Fill in one person per row, under the header row. Do not rename or delete the header cells.',
+      'The email and the student code must be new: they cannot belong to an existing user. Emails are not case sensitive.',
+      'Students need a student code. Only students have a student code or a cohort.',
+      'The cohort must be the exact name of an existing cohort, for example "SE Year 4".',
+      'Upload the file in Users, Import from Excel. You see every row as OK or Error before anything is saved.',
+      'Each new person gets a temporary password that you download once after importing; they must change it at first sign-in.',
+    ],
+    templateName: 'Full name of the person.',
+    templateEmail: 'Their KIT email address. It must be new.',
+    templateRole: 'What the person does at KIT.',
+    templateStudentCode: 'Students only: their student code, for example KIT26001. It must be new.',
+    templateCohort: 'Students only: the exact name of an existing cohort. Leave empty for none.',
+
     // Toasts
+    toastImported: 'Import finished.',
     toastCreated: 'User created.',
     toastSaved: 'Changes saved.',
     toastDeactivated: 'User deactivated.',
