@@ -1,6 +1,7 @@
 import type { Role } from '@/generated/prisma/enums';
 import { auth } from '@/lib/auth';
 import { ApiError } from '@/lib/api/errors';
+import { db } from '@/lib/db';
 
 // The only place role names appear. Code everywhere else asks `can()` or `requirePermission()`.
 // Source: docs/auth.md section 3 (frozen). Add a permission here only through a lead-approved PR.
@@ -64,6 +65,8 @@ export type AppSession = {
   mustChangePassword: boolean;
 };
 
+export const ABSOLUTE_SESSION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days, whatever the activity
+
 function isRole(value: unknown): value is Role {
   return typeof value === 'string' && Object.hasOwn(ROLE_PERMISSIONS, value);
 }
@@ -75,11 +78,17 @@ export async function requireSession(req: Request): Promise<AppSession> {
     throw new ApiError('UNAUTHENTICATED', 'Sign in required.');
   }
 
-  // TODO(A-02): absolute 7-day timeout (delete the session and return 401 when
-  // now - session.createdAt > 7 days) and the isActive check (docs/auth.md section 1).
+  const { user, session } = result;
 
-  const { user } = result;
-  if (!isRole(user.role)) {
+  // Absolute timeout (docs/auth.md section 1): the 8 h idle timeout slides, this one does not.
+  // An old session is deleted so the cookie stops working everywhere.
+  if (Date.now() - new Date(session.createdAt).getTime() > ABSOLUTE_SESSION_MS) {
+    await db.session.deleteMany({ where: { id: session.id } });
+    throw new ApiError('UNAUTHENTICATED', 'Sign in required.');
+  }
+
+  // A deactivated user loses access at once, even with a session that was already open.
+  if (user.isActive === false || !isRole(user.role)) {
     throw new ApiError('UNAUTHENTICATED', 'Sign in required.');
   }
   return {
