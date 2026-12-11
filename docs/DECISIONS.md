@@ -54,3 +54,13 @@ One line each, newest at the bottom of its ticket. Format: `[ticket] what was de
 - [A-05] The app is light only. Dark tokens exist and are tested, but there is no theme provider or toggle, and the toaster is pinned to `theme="light"` so it does not follow the OS setting.
 - [A-05] Shared `PageHeader`, `LoadingState`, `EmptyState`, `ErrorState` live in `src/components/patterns/` (not in D's `layout/` folder) so every module uses the same three states from day one.
 - [A-05] GAP: "review D's first two pages as golden pages" cannot happen yet because D has not delivered them. `/login` and `/change-password` are the golden form pages; the shell and list golden pages get added to DESIGN.md section 10 when D's PRs arrive.
+
+## A-06
+
+- [A-06] This is the one sanctioned edit of a frozen contract: the SRS (section 1, "Contract impact") plans contracts v1.1 for the Excel imports and the lead assigned the ticket. It is strictly additive, recorded in `docs/CONTRACTS.md`, and `info.version` is now 1.1.0.
+- [A-06] Dry run and confirm are the same call: upload the file with `dryRun=true` to preview, then again with `dryRun=false` to save. No server-side upload storage or preview ids; confirm re-validates, so it reports the truth if the data changed in between.
+- [A-06] `ImportResult` extends `ImportReport` with `allOf`, so anything written against v1.0 (`created`, `skipped`, `errors`) still works; `skipped` counts rows with status `error`.
+- [A-06] Imported users get random temporary passwords, returned once in each created row (`temporaryPassword`) of the non-dry-run response, because there is no email delivery. Never on a dry run, never in `values`.
+- [A-06] Timetable import columns: `courseCode`, `sectionLabel`, `day`, `start`, `end`, `roomCode`, `teacherEmail`, optional `cohort` and `capacity` (SRS assumption A5 as amended). The course and room must already exist; only a missing section is created. Its capacity is `capacity`, else the cohort's student count, else the room capacity, because `Section.capacity` is required and the SRS names no default.
+- [A-06] Limits: 5 MB and 2,000 data rows for both imports. File-level problems (wrong headers, too many rows, unsupported type) are 400 `VALIDATION` with `details.fieldErrors.file`.
+- [A-06] `tests/openapi-contract.test.ts` now guards the contract (every operation has `x-permission` and `x-requirements`, permissions match `rbac.ts`, refs resolve), parsing the YAML line by line so no dependency is added.

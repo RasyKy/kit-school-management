@@ -21,7 +21,7 @@ Frozen 2026-12-09. Copy these into the repo as-is when it is created. Every team
 | A2 | Feedback threshold is 5 responses (min allowed 3) | Q7 |
 | A3 | Teachers see their own sections' aggregated ratings and text answers (`TEACHER_CAN_VIEW_FEEDBACK=true`) | Q6 |
 | A4 | Conflicts checked: room, teacher, cohort, shared student. No lunch-break or max-hours rules | Q4 |
-| A5 | Timetables arrive as CSV with columns courseCode, sectionLabel, day, start, end, roomCode | Q3 |
+| A5 | Timetables arrive as Excel (.xlsx) or CSV with columns courseCode, sectionLabel, day, start, end, roomCode, teacherEmail, plus optional cohort and capacity (changed from CSV-only in v1.1) | Q3 |
 | A6 | Default feedback template is the 6 rating + 2 text set in FBK-01 | Q5 |
 | A7 | Email/password only; no SSO in MVP. Emails use `@kit.example` (reserved domain) | Q8 |
 | A8 | Hosted on one campus server or VM with Docker; single app container | Q9 |
@@ -41,3 +41,17 @@ Frozen 2026-12-09. Copy these into the repo as-is when it is created. Every team
 6. New endpoints: `GET /dashboard`, `GET|POST /cohorts`, `PATCH /cohorts/{id}`, `PATCH /terms/{id}`, `PATCH /courses/{id}`, `GET|PATCH /sections/{id}`, `DELETE /sections/{id}/enrollments/{studentId}`, `GET /users/{id}`, `POST /users/{id}/reset-password`, `GET /feedback/forms`, `PATCH /feedback/forms/{id}`, `GET /feedback/trend`, `GET /audit-log`. Timetables take `?format=ics`.
 7. `GET /me` also returns `permissions`.
 8. Seed emails `@kit.example` instead of `@example.kit.edu` (`kit.edu` is a real university domain).
+
+## v1.1 (2026-12-11, ticket A-06, approved by the lead)
+
+Additive only: nothing a v1.0 client could rely on changes. Source: SRS section 1 "Contract impact".
+
+| Change | Detail |
+|---|---|
+| `POST /users/import` | Also accepts `.xlsx` (and still `.csv`). New `dryRun` form field. Response is `ImportResult`: the old `ImportReport` (`created`, `skipped`, `errors`) plus `dryRun`, `total` and per-row `rows` (`ok` or `error` with messages). |
+| `GET /users/import/template` | New. The Excel template (header, example row, instructions). |
+| `POST /sessions/import` | New. Timetable import from `.xlsx` or `.csv` with `dryRun` and optional `termId`. Each row is checked with the same conflict rules as saving a session, against the database and earlier rows. Saves only `ok` rows. |
+| `GET /sessions/import/template` | New. The Excel template for the timetable. |
+| Schemas | New `ImportRowResult` and `ImportResult` (`allOf` `ImportReport`). `info.version` is 1.1.0. |
+
+`tests/openapi-contract.test.ts` checks that every operation has `x-permission` and `x-requirements`, that permissions match `src/lib/rbac.ts`, that every `$ref` resolves, and that the v1.1 additions are present without changing `ImportReport`.
