@@ -116,6 +116,15 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # Builds the production image so a change that breaks the Docker deploy is caught in the PR, not on
+  # the day someone runs `docker compose up`. Not a required check; it only builds, nothing is pushed.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag kit-school-system:ci .
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 10

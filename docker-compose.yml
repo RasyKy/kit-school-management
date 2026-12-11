@@ -34,6 +34,10 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env (see .env.example)}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       TEACHER_CAN_VIEW_FEEDBACK: ${TEACHER_CAN_VIEW_FEEDBACK:-true}
+      # Only used while the database has no users (see .env.example).
+      FIRST_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL:-}
+      FIRST_ADMIN_NAME: ${FIRST_ADMIN_NAME:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
     ports:
       - '3000:3000'
     healthcheck:

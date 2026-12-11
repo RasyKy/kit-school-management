@@ -98,17 +98,63 @@ reviewer automatically. Modules talk only through `src/modules/<name>/index.ts`;
 The contracts (`prisma/schema.prisma`, `docs/openapi.yaml`, `docs/auth.md`, `docs/seed-plan.md`) are frozen:
 change them only through a contract PR approved by the lead.
 
-## Showcase deploy (lead only)
+## Deploy with Docker (KIT IT, the lead, a showcase)
 
-Docker is for the lead's showcase and the KIT handover. Teammates never need it.
+This runs the whole system (the app and its PostgreSQL database) with one command. Teammates do not need it for development. Allow about 10 minutes the first time; most of it is the first build.
+
+**You need:** Windows 11, macOS or Linux with [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2) running, and Git. About 3 GB of free disk space.
+
+**1. Get the code and the settings file** (PowerShell):
 
 ```powershell
-docker compose up -d db        # local Postgres for development (databases kit_dev and kit_test)
-docker compose up --build      # whole app + database, http://localhost:3000
-docker compose down            # stop; the database volume is kept
+git clone <repo-url>
+cd <repo-folder>
+Copy-Item .env.example .env
 ```
 
-`BETTER_AUTH_SECRET` must be set in `.env`: compose refuses to start without it. If port 5432 is already
-taken on your machine, set `DB_PORT=5433` in `.env` and use the same port in your local database URLs.
-The container applies pending migrations, then serves the app. Check it at
-<http://localhost:3000/api/health>, which should answer `{"status":"ok","db":"ok"}`.
+**2. Fill in `.env`** (open it in any text editor). Three things matter:
+
+| Setting | What to put |
+| --- | --- |
+| `BETTER_AUTH_SECRET` | A long random secret. Generate one: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` (or any 32+ character random text). Compose refuses to start without it. |
+| `BETTER_AUTH_URL` | The address people type to open the system: `http://localhost:3000` on one machine, or the public address (for example `https://school.example`) behind HTTPS. Sign-in only works from this address. |
+| `FIRST_ADMIN_EMAIL` **or** `SEED_DEMO=true` | How the first administrator appears. **Real deployment:** put the administrator's email in `FIRST_ADMIN_EMAIL`. **Showcase or trial:** set `SEED_DEMO=true` to load dummy demo people and data instead. |
+
+If port 5432 is already used on this machine (for example by another PostgreSQL), also set `DB_PORT=5433`.
+
+**3. Start it:**
+
+```powershell
+docker compose up -d --build
+```
+
+The first run builds the app (a few minutes). Check it is ready: `docker compose ps` shows the app as `healthy`, and <http://localhost:3000/api/health> answers `{"status":"ok","db":"ok"}`.
+
+**4. Sign in.**
+
+- With `FIRST_ADMIN_EMAIL`: the first administrator's temporary password is printed once in the log. Run `docker compose logs app` and look for the box that says **FIRST ADMINISTRATOR CREATED**. Open <http://localhost:3000/login>, sign in with that email and password, and choose a new password when asked.
+- With `SEED_DEMO=true`: sign in as `admin@kit.example` with `Demo1234!` (all demo logins are listed above). Never use demo data with real people.
+
+The first-admin and demo steps run **only while the database has no users**, so restarting, updating or running `docker compose up` again never changes or wipes your data.
+
+**Everyday commands**
+
+| Task | Command |
+| --- | --- |
+| See what is running | `docker compose ps` |
+| Read the app log | `docker compose logs app` (add `-f` to follow) |
+| Stop (data is kept) | `docker compose down` |
+| Start again | `docker compose up -d` |
+| Update to a newer version | `git pull`, then `docker compose up -d --build` (database changes apply automatically) |
+| Back up the database | `docker compose exec -T db pg_dump -U kit kit_dev > backup.sql` |
+| Delete everything, including all data | `docker compose down -v` (cannot be undone) |
+
+**If something goes wrong**
+
+- *"Set BETTER_AUTH_SECRET in .env"*: step 2 was skipped. Fill in the secret and run the command again.
+- *"port is already allocated"*: another program uses port 3000 or 5432. Stop it, or set `DB_PORT` in `.env` for the database (the app port 3000 must be free).
+- *The app is `unhealthy` or keeps restarting*: read `docker compose logs app`. A wrong `FIRST_ADMIN_EMAIL` stops the start with a clear message; fix it and run `docker compose up -d`.
+- *Sign-in fails with the right password*: `BETTER_AUTH_URL` must exactly match the address in the browser (including `http` or `https`).
+- *Nobody can sign in and there is no other admin*: see "Lost the only administrator" in [HANDOVER.md](HANDOVER.md).
+
+More for whoever runs the system afterwards (settings, backups, security, known limits): [HANDOVER.md](HANDOVER.md).
