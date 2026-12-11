@@ -2,10 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Role } from '@/generated/prisma/enums';
 
 const getSession = vi.hoisted(() => vi.fn());
+const deleteSessions = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession } } }));
+vi.mock('@/lib/db', () => ({ db: { session: { deleteMany: deleteSessions } } }));
 
 import { ApiError } from '@/lib/api/errors';
-import { PERMISSIONS, can, requirePermission, requireSession, type Permission } from '@/lib/rbac';
+import {
+  ABSOLUTE_SESSION_MS,
+  PERMISSIONS,
+  can,
+  requirePermission,
+  requireSession,
+  type Permission,
+} from '@/lib/rbac';
 
 // Independent copy of the table in docs/auth.md section 3. If rbac.ts drifts, this fails.
 const EXPECTED: Record<Role, Permission[]> = {
@@ -33,8 +42,15 @@ const EXPECTED: Record<Role, Permission[]> = {
 };
 const ROLES = Object.keys(EXPECTED) as Role[];
 
-function sessionFor(role: string, extra: Record<string, unknown> = {}) {
-  return { session: { id: 's1' }, user: { id: 'u1', role, mustChangePassword: false, ...extra } };
+function sessionFor(
+  role: string,
+  extra: Record<string, unknown> = {},
+  createdAt: Date = new Date(),
+) {
+  return {
+    session: { id: 's1', createdAt },
+    user: { id: 'u1', role, isActive: true, mustChangePassword: false, ...extra },
+  };
 }
 
 const req = new Request('http://localhost:3000/api/v1/anything');
@@ -42,6 +58,7 @@ const req = new Request('http://localhost:3000/api/v1/anything');
 beforeEach(() => {
   delete process.env.TEACHER_CAN_VIEW_FEEDBACK;
   getSession.mockReset();
+  deleteSessions.mockReset();
 });
 afterEach(() => {
   delete process.env.TEACHER_CAN_VIEW_FEEDBACK;
@@ -93,6 +110,35 @@ describe('requireSession()', () => {
       role: 'STUDENT',
       permissions: EXPECTED.STUDENT,
       mustChangePassword: true,
+    });
+  });
+});
+
+describe('requireSession() session limits (NFR-03)', () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  it('NFR-03 rejects a session older than 7 days and deletes it', async () => {
+    getSession.mockResolvedValue(
+      sessionFor('STUDENT', {}, new Date(Date.now() - ABSOLUTE_SESSION_MS - 1000)),
+    );
+    await expect(requireSession(req)).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+      status: 401,
+    });
+    expect(deleteSessions).toHaveBeenCalledWith({ where: { id: 's1' } });
+  });
+
+  it('NFR-03 accepts a session that is just under 7 days old and keeps it', async () => {
+    getSession.mockResolvedValue(sessionFor('STUDENT', {}, daysAgo(6.9)));
+    await expect(requireSession(req)).resolves.toMatchObject({ userId: 'u1' });
+    expect(deleteSessions).not.toHaveBeenCalled();
+  });
+
+  it('NFR-03 rejects a deactivated user even with a live session', async () => {
+    getSession.mockResolvedValue(sessionFor('TEACHER', { isActive: false }));
+    await expect(requireSession(req)).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+      status: 401,
     });
   });
 });
