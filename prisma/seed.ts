@@ -5,6 +5,7 @@ import { seedCore } from './seed/core';
 import { seedFeedback } from './seed/feedback';
 import { seedPortal } from './seed/portal';
 import { seedSchedule } from './seed/schedule';
+import { wipeAllTables } from './seed/wipe';
 
 // Seed orchestrator (owner A). Each module owns its own seed file; the order matters because
 // later seeds read rows the earlier ones created. Run it with `npm run db:seed` or `npm run db:reset`.
@@ -26,6 +27,10 @@ async function main(): Promise<void> {
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
   });
   try {
+    // docs/seed-plan.md: the seed wipes and recreates all rows, so every run starts from empty tables.
+    console.log('seed: wipe');
+    await wipeAllTables(prisma);
+
     const steps = [
       ['core', seedCore],
       ['schedule', seedSchedule],

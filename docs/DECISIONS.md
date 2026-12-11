@@ -26,3 +26,11 @@ One line each, newest at the bottom of its ticket. Format: `[ticket] what was de
 - [A-02] Absolute 7-day session timeout is measured from `Session.createdAt` (the sliding 8 h refresh does not change it); an expired session row is deleted on first use.
 - [A-02] An inactive user is refused (401) on every request through `requireSession`, so deactivation takes effect without waiting for the session to expire.
 - [A-02] `TEACHER_CAN_VIEW_FEEDBACK` is read at call time (a getter on `ROLE_PERMISSIONS.TEACHER`), so tests flip it without reloading modules; production still needs a restart to change it.
+
+## A-03
+
+- [A-03] Seed users are created with Better Auth's own password hasher (`better-auth/crypto`) and inserted with Prisma. `auth.api.createUser` needs the admin plugin, which is not enabled; the hashes still match what sign-in checks.
+- [A-03] The orchestrator (`prisma/seed.ts`) empties every table first (`prisma/seed/wipe.ts`), so module seeds can assume empty tables. The five demo accounts count towards the totals (134 users on demo size).
+- [A-03] Bulk fake users get password `Temp1234!` with `mustChangePassword = true`, like admin-created accounts; one hash is computed per password and reused, so the `load` size seeds in seconds.
+- [A-03] The seed uses `@faker-js/faker` and `tsx` (dev dependencies), so it runs from a source checkout, not inside the production image.
+- [A-03] GAP: the 10 sample AuditLog rows in docs/seed-plan.md are not seeded; PRT-11 (P1) owns the audit log.
