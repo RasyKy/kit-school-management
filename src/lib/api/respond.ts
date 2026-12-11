@@ -14,6 +14,12 @@ export function created<T>(data: T): Response {
   return Response.json({ data }, { status: 201 });
 }
 
+/** Stops browsers and proxies from storing the response. Use it on anything that carries a secret. */
+export function noStore(response: Response): Response {
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
 export function list<T>(data: T[], meta: PageMeta): Response {
   return Response.json({ data, page: meta.page, pageSize: meta.pageSize, total: meta.total });
 }
