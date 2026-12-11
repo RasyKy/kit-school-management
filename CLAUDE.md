@@ -27,7 +27,7 @@ If code and these docs disagree, the docs win. If a doc looks wrong, stop and te
 - Better Auth (email + password, DB sessions). Handler at `/api/auth/[...all]`.
 - Zod for every request body, query and form. Unknown fields rejected (`.strict()`).
 - Tailwind + shadcn/ui. Vitest (unit/integration), Playwright (E2E).
-- Excel/CSV import only through `src/lib/import/`.
+- Excel/CSV import only through `src/lib/import/` (done in A-07: `readTable`, `buildTemplate`, cell parsers, `okRow` / `errorRow` / `buildImportResult`; see its `index.ts` header).
 - Do not add a dependency inside a feature PR. New packages go in their own tiny PR; everyone runs `npm ci` after it merges.
 - Exact versions are pinned in `package.json` (no `^`). Do not upgrade a major version (for example Prisma 8, TypeScript 7) without a lead-approved PR.
 
@@ -162,7 +162,7 @@ Other placeholders to replace (search for `TODO(`):
 - `src/lib/audit.ts`: no-op until PRT-11. Call it from admin handlers now.
 - `prisma/seed/core.ts` is done (A-03: demo accounts, users, terms, cohorts; `npm run db:reset` logs in as `admin@kit.example` / `Demo1234!`). `prisma/seed/{schedule,feedback,portal}.ts` are still empty, tickets B-06, C-03, D-04.
 - Done in A-01 and A-04: `/login`, `/logout`, `/change-password`, `GET /api/v1/me`, `POST /api/v1/me/password` and `src/proxy.ts` (signed-out visitors go to `/login`, a user who must change the password goes to `/change-password`, protected pages are `no-store`). `requireSession` / `requirePermission` answer 403 `PASSWORD_CHANGE_REQUIRED` until the password is changed. `src/proxy.ts` still carries `TODO(C-09)` (CSRF Origin check).
-- Not created yet: app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/import/` (A-07), `src/lib/logger.ts` (C-09).
+- Not created yet: app shell (D-01), the `headers()` block in `next.config.ts` (C-09), `src/lib/logger.ts` (C-09).
 - Each module's `service.ts` and `schemas.ts` are empty files; `nav.ts` and `messages.ts` hold the first menu entries.
 
 Things to know:
