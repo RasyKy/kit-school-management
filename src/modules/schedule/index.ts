@@ -2,6 +2,7 @@
 // Signatures are fixed (docs/TASKS.md "Integration points"). Changing one needs approval from every caller.
 // Day-0 stubs return fixture data and never touch the database.
 import type { components } from '@/lib/api/schema';
+import { getCurrentTerm as readCurrentTerm } from './service';
 
 export type Term = components['schemas']['Term'];
 export type TimetableEntry = components['schemas']['TimetableEntry'];
@@ -59,9 +60,8 @@ const STUB_ENTRY: TimetableEntry = {
   teacher: { id: 'stub-teacher-1', name: 'Demo Teacher' },
 };
 
-// STUB: owner B replaces body in ticket B-02; signature is fixed
 export async function getCurrentTerm(): Promise<Term | null> {
-  return STUB_TERM;
+  return readCurrentTerm();
 }
 
 // STUB: owner B replaces body in ticket B-07; signature is fixed
