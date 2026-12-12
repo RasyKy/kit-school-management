@@ -1,18 +1,35 @@
 // Business logic and row-level checks for the schedule module (owner B).
 // Takes plain inputs, returns plain data. Route handlers stay thin and call into here.
 import { Prisma } from '@/generated/prisma/client';
-import type { Term as PrismaTerm } from '@/generated/prisma/client';
+import type {
+  Cohort as PrismaCohort,
+  Room as PrismaRoom,
+  Term as PrismaTerm,
+} from '@/generated/prisma/client';
 import { ApiError } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
 import { audit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import type { AppSession } from '@/lib/rbac';
 import { messages } from './messages';
-import type { CreateTermInput, UpdateTermInput } from './schemas';
+import type {
+  CreateCohortInput,
+  CreateRoomInput,
+  CreateTermInput,
+  ListRoomsQuery,
+  UpdateCohortInput,
+  UpdateRoomInput,
+  UpdateTermInput,
+} from './schemas';
 
 type TermDto = components['schemas']['Term'];
+type CohortDto = components['schemas']['Cohort'];
+type RoomDto = components['schemas']['Room'];
+type CohortWithCount = PrismaCohort & { _count: { members: number } };
 
 const t = messages.terms;
+const c = messages.cohorts;
+const r = messages.rooms;
 
 function toUtcDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
@@ -29,6 +46,27 @@ function toTermDto(term: PrismaTerm): TermDto {
     startDate: toDateString(term.startDate),
     endDate: toDateString(term.endDate),
     isCurrent: term.isCurrent,
+  };
+}
+
+function toCohortDto(cohort: CohortWithCount): CohortDto {
+  return {
+    id: cohort.id,
+    name: cohort.name,
+    programme: cohort.programme,
+    year: cohort.year,
+    memberCount: cohort._count.members,
+  };
+}
+
+function toRoomDto(room: PrismaRoom): RoomDto {
+  return {
+    id: room.id,
+    code: room.code,
+    building: room.building,
+    capacity: room.capacity,
+    type: room.type,
+    isActive: room.isActive,
   };
 }
 
@@ -52,6 +90,26 @@ function checkStoredDateRange(startDate: Date, endDate: Date): void {
   if (endDate <= startDate) {
     throw fieldFailure('VALIDATION', 'endDate', t.dateOrder);
   }
+}
+
+function translateCohortError(error: unknown): unknown {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2002') {
+      return fieldFailure('CONFLICT', 'name', c.nameTaken);
+    }
+    if (error.code === 'P2025') return new ApiError('NOT_FOUND', 'Cohort not found.');
+  }
+  return error;
+}
+
+function translateRoomError(error: unknown): unknown {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2002') {
+      return fieldFailure('CONFLICT', 'code', r.codeTaken);
+    }
+    if (error.code === 'P2025') return new ApiError('NOT_FOUND', 'Room not found.');
+  }
+  return error;
 }
 
 /** GET /terms: newest academic terms first. */
@@ -98,6 +156,126 @@ export async function createTerm(
     metadata: { changedFields: ['name', 'startDate', 'endDate', 'isCurrent'] },
   });
   return toTermDto(term);
+}
+
+/** GET /cohorts: list cohorts with their current student membership counts. */
+export async function listCohorts(): Promise<CohortDto[]> {
+  const cohorts = await db.cohort.findMany({
+    include: { _count: { select: { members: true } } },
+    orderBy: [{ name: 'asc' }],
+  });
+  return cohorts.map(toCohortDto);
+}
+
+/** POST /cohorts: create a cohort. */
+export async function createCohort(
+  actor: Pick<AppSession, 'userId'>,
+  input: CreateCohortInput,
+): Promise<CohortDto> {
+  let cohort: CohortWithCount;
+  try {
+    cohort = await db.cohort.create({
+      data: input,
+      include: { _count: { select: { members: true } } },
+    });
+  } catch (error) {
+    throw translateCohortError(error);
+  }
+
+  await audit(actor, 'cohort.create', {
+    type: 'Cohort',
+    id: cohort.id,
+    metadata: { changedFields: ['name', 'programme', 'year'] },
+  });
+  return toCohortDto(cohort);
+}
+
+/** PATCH /cohorts/{id}: update a cohort without changing its memberships. */
+export async function updateCohort(
+  actor: Pick<AppSession, 'userId'>,
+  id: string,
+  input: UpdateCohortInput,
+): Promise<CohortDto> {
+  let cohort: CohortWithCount;
+  try {
+    cohort = await db.cohort.update({
+      where: { id },
+      data: input,
+      include: { _count: { select: { members: true } } },
+    });
+  } catch (error) {
+    throw translateCohortError(error);
+  }
+
+  await audit(actor, 'cohort.update', {
+    type: 'Cohort',
+    id: cohort.id,
+    metadata: { changedFields: Object.keys(input) },
+  });
+  return toCohortDto(cohort);
+}
+
+/** GET /rooms: list rooms with optional active-state and type filters. */
+export async function listRooms(filters: ListRoomsQuery): Promise<RoomDto[]> {
+  const rooms = await db.room.findMany({
+    where: {
+      ...(filters.isActive !== undefined ? { isActive: filters.isActive } : {}),
+      ...(filters.type !== undefined ? { type: filters.type } : {}),
+    },
+    orderBy: [{ code: 'asc' }],
+  });
+  return rooms.map(toRoomDto);
+}
+
+/** POST /rooms: create a room. */
+export async function createRoom(
+  actor: Pick<AppSession, 'userId'>,
+  input: CreateRoomInput,
+): Promise<RoomDto> {
+  let room: PrismaRoom;
+  try {
+    room = await db.room.create({
+      data: {
+        code: input.code,
+        building: input.building,
+        capacity: input.capacity,
+        ...(input.type !== undefined ? { type: input.type } : {}),
+      },
+    });
+  } catch (error) {
+    throw translateRoomError(error);
+  }
+
+  await audit(actor, 'room.create', {
+    type: 'Room',
+    id: room.id,
+    metadata: { changedFields: ['code', 'building', 'capacity', 'type'] },
+  });
+  return toRoomDto(room);
+}
+
+/** PATCH /rooms/{id}: update a room or deactivate it without deleting its sessions. */
+export async function updateRoom(
+  actor: Pick<AppSession, 'userId'>,
+  id: string,
+  input: UpdateRoomInput,
+): Promise<RoomDto> {
+  let room: PrismaRoom;
+  try {
+    room = await db.room.update({
+      where: { id },
+      data: input,
+    });
+  } catch (error) {
+    throw translateRoomError(error);
+  }
+
+  await audit(actor, 'room.update', {
+    type: 'Room',
+    id: room.id,
+    metadata: { changedFields: Object.keys(input) },
+  });
+  return toRoomDto(room);
 }
 
 /** Edit a term; switching it to current clears any other current flag atomically. */
