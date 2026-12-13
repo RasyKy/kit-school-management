@@ -31,7 +31,7 @@ export const messages = {
     thresholdRange: 'Enter a whole number from 3 to 1000.',
     termRequired: 'Choose a term.',
     termNotFound: 'This term does not exist.',
-    sectionsRequired: 'Choose at least one section.',
+    sectionsRequired: 'Choose at least one class.',
     sectionsNotInTerm: 'Some sections do not belong to this term.',
     nothingToChange: 'Change at least one field.',
     overlap: 'This section already has another feedback form in that period.',

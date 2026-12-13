@@ -50,9 +50,12 @@ const dateTimeField = z.iso.datetime({ offset: true, error: f.dateInvalid });
 export const openFormsSchema = z
   .object({
     termId: z.string({ error: f.termRequired }).min(1, { error: f.termRequired }).max(100),
-    sectionIds: z.union([z.literal('ALL'), z.array(idField).min(1)], {
-      error: f.sectionsRequired,
-    }),
+    sectionIds: z.union(
+      [z.literal('ALL'), z.array(idField).min(1, { error: f.sectionsRequired })],
+      {
+        error: f.sectionsRequired,
+      },
+    ),
     title: titleField.default(f.defaultTitle),
     opensAt: dateTimeField,
     closesAt: dateTimeField,

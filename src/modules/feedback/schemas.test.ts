@@ -77,8 +77,10 @@ describe('openFormsSchema', () => {
   });
 
   it('FBK-02 rejects an empty list, any other word, and unknown fields', () => {
-    expect(accepts({ sectionIds: [] })).toBe(false);
-    expect(accepts({ sectionIds: 'SOME' })).toBe(false);
+    for (const sectionIds of [[], 'SOME']) {
+      const result = openFormsSchema.safeParse({ ...valid, sectionIds });
+      expect(result.error?.issues.map((i) => i.message)).toEqual(['Choose at least one class.']);
+    }
     expect(accepts({ createdById: 'someone' })).toBe(false);
   });
 
