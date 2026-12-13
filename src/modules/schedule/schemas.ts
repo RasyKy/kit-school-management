@@ -5,6 +5,8 @@ import { messages } from './messages';
 const t = messages.terms;
 const c = messages.cohorts;
 const r = messages.rooms;
+const co = messages.courses;
+const s = messages.sections;
 
 const termName = z
   .string({ error: t.nameRequired })
@@ -154,3 +156,121 @@ export const listRoomsQuerySchema = z
   .strict();
 
 export type ListRoomsQuery = z.infer<typeof listRoomsQuerySchema>;
+
+const courseCode = z
+  .string({ error: co.codeInvalid })
+  .trim()
+  .regex(/^[A-Z]{2,5}[0-9]{3}$/, { error: co.codeInvalid });
+
+const courseTitle = z
+  .string({ error: co.titleRequired })
+  .trim()
+  .min(1, { error: co.titleRequired })
+  .max(120, { error: co.titleTooLong });
+
+const courseCredits = z
+  .number({ error: co.creditsInvalid })
+  .int({ error: co.creditsInvalid })
+  .min(0, { error: co.creditsInvalid })
+  .max(10, { error: co.creditsInvalid });
+
+export const listCoursesQuerySchema = z.object({ q: z.string().trim().optional() }).strict();
+
+export type ListCoursesQuery = z.infer<typeof listCoursesQuerySchema>;
+
+export const createCourseSchema = z
+  .object({ code: courseCode, title: courseTitle, credits: courseCredits })
+  .strict();
+
+export type CreateCourseInput = z.infer<typeof createCourseSchema>;
+
+export const updateCourseSchema = z
+  .object({
+    code: courseCode.optional(),
+    title: courseTitle.optional(),
+    credits: courseCredits.optional(),
+  })
+  .strict()
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    error: co.nothingToUpdate,
+  });
+
+export type UpdateCourseInput = z.infer<typeof updateCourseSchema>;
+
+const sectionId = z.string({ error: s.idRequired }).trim().min(1, { error: s.idRequired });
+const sectionLabel = z
+  .string({ error: s.labelInvalid })
+  .trim()
+  .regex(/^[A-Z0-9]{1,4}$/, { error: s.labelInvalid });
+const sectionCapacity = z
+  .number({ error: s.capacityInvalid })
+  .int({ error: s.capacityInvalid })
+  .min(1, { error: s.capacityInvalid })
+  .max(1000, { error: s.capacityInvalid });
+
+export const listSectionsQuerySchema = z
+  .object({
+    termId: sectionId.optional(),
+    teacherId: sectionId.optional(),
+    courseId: sectionId.optional(),
+    cohortId: sectionId.optional(),
+    page: z
+      .string()
+      .regex(/^[0-9]+$/)
+      .transform(Number)
+      .pipe(z.number().int().min(1))
+      .optional()
+      .default(1),
+    pageSize: z
+      .string()
+      .regex(/^[0-9]+$/)
+      .transform(Number)
+      .pipe(z.number().int().min(1).max(100))
+      .optional()
+      .default(20),
+  })
+  .strict();
+
+export type ListSectionsQuery = z.infer<typeof listSectionsQuerySchema>;
+
+export const createSectionSchema = z
+  .object({
+    courseId: sectionId,
+    termId: sectionId,
+    teacherId: sectionId,
+    cohortId: sectionId.optional(),
+    label: sectionLabel,
+    capacity: sectionCapacity,
+  })
+  .strict();
+
+export type CreateSectionInput = z.infer<typeof createSectionSchema>;
+
+export const updateSectionSchema = z
+  .object({
+    teacherId: sectionId.optional(),
+    cohortId: sectionId.nullable().optional(),
+    label: sectionLabel.optional(),
+    capacity: sectionCapacity.optional(),
+  })
+  .strict()
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    error: s.nothingToUpdate,
+  });
+
+export type UpdateSectionInput = z.infer<typeof updateSectionSchema>;
+
+export const enrollStudentsSchema = z.union([
+  z
+    .object({
+      studentIds: z.array(sectionId).min(1).max(500),
+    })
+    .strict(),
+  z
+    .object({
+      cohortId: sectionId,
+    })
+    .strict(),
+]);
+
+export type EnrollStudentsInput = z.infer<typeof enrollStudentsSchema>;

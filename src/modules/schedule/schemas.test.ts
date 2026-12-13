@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createCourseSchema,
   createCohortSchema,
   createRoomSchema,
+  createSectionSchema,
   createTermSchema,
+  enrollStudentsSchema,
+  listSectionsQuerySchema,
   listRoomsQuerySchema,
+  updateCourseSchema,
   updateCohortSchema,
   updateRoomSchema,
+  updateSectionSchema,
   updateTermSchema,
 } from './schemas';
 
@@ -80,6 +86,73 @@ describe('room schemas', () => {
     expect(listRoomsQuerySchema.parse({ isActive: 'false', type: 'LAB' })).toEqual({
       isActive: false,
       type: 'LAB',
+    });
+  });
+
+  describe('course schemas', () => {
+    it('SCH-03 validates course codes, titles, credits, and search filters', () => {
+      expect(
+        createCourseSchema.parse({ code: 'SE301', title: ' Software Architecture ', credits: 3 }),
+      ).toEqual({ code: 'SE301', title: 'Software Architecture', credits: 3 });
+      expect(updateCourseSchema.safeParse({ credits: 0 }).success).toBe(true);
+      expect(updateCourseSchema.safeParse({}).success).toBe(false);
+    });
+
+    it('SCH-03 rejects invalid course values and unknown fields', () => {
+      expect(
+        createCourseSchema.safeParse({ code: 'se301', title: 'Software Architecture', credits: 3 })
+          .success,
+      ).toBe(false);
+      expect(createCourseSchema.safeParse({ code: 'SE301', title: ' ', credits: 3 }).success).toBe(
+        false,
+      );
+      expect(
+        createCourseSchema.safeParse({
+          code: 'SE301',
+          title: 'Software Architecture',
+          credits: 11,
+          extra: true,
+        }).success,
+      ).toBe(false);
+    });
+  });
+
+  describe('section schemas', () => {
+    const validSection = {
+      courseId: 'course-id',
+      termId: 'term-id',
+      teacherId: 'teacher-id',
+      cohortId: 'cohort-id',
+      label: 'A1',
+      capacity: 40,
+    };
+
+    it('SCH-03 validates section input and pagination filters', () => {
+      expect(createSectionSchema.parse(validSection)).toEqual(validSection);
+      expect(
+        listSectionsQuerySchema.parse({ termId: 'term-id', page: '2', pageSize: '50' }),
+      ).toEqual({ termId: 'term-id', page: 2, pageSize: 50 });
+      expect(listSectionsQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
+      expect(updateSectionSchema.safeParse({ cohortId: null }).success).toBe(true);
+    });
+
+    it('SCH-03 rejects invalid section labels, capacities, empty updates, and unknown fields', () => {
+      expect(createSectionSchema.safeParse({ ...validSection, label: 'a' }).success).toBe(false);
+      expect(createSectionSchema.safeParse({ ...validSection, capacity: 0 }).success).toBe(false);
+      expect(createSectionSchema.safeParse({ ...validSection, extra: true }).success).toBe(false);
+      expect(updateSectionSchema.safeParse({}).success).toBe(false);
+      expect(listSectionsQuerySchema.safeParse({ page: '0' }).success).toBe(false);
+      expect(listSectionsQuerySchema.safeParse({ pageSize: '101' }).success).toBe(false);
+    });
+
+    it('SCH-03 accepts enrollment by IDs or cohort and rejects malformed payloads', () => {
+      expect(enrollStudentsSchema.safeParse({ studentIds: ['student-id'] }).success).toBe(true);
+      expect(enrollStudentsSchema.safeParse({ cohortId: 'cohort-id' }).success).toBe(true);
+      expect(enrollStudentsSchema.safeParse({ studentIds: [] }).success).toBe(false);
+      expect(
+        enrollStudentsSchema.safeParse({ studentIds: ['student-id'], extra: true }).success,
+      ).toBe(false);
+      expect(enrollStudentsSchema.safeParse({}).success).toBe(false);
     });
   });
 
