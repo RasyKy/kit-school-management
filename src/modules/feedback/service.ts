@@ -5,9 +5,15 @@
 // links a FeedbackResponse to a student. No console.log of answers, not even while debugging.
 import { Prisma } from '@/generated/prisma/client';
 import { ApiError } from '@/lib/api/errors';
+import type { components } from '@/lib/api/schema';
+import { audit } from '@/lib/audit';
 import { db } from '@/lib/db';
+import type { AppSession } from '@/lib/rbac';
+import { getCurrentTerm } from '@/modules/schedule';
+import { DEFAULT_TEMPLATE_NAME, DEFAULT_TEMPLATE_QUESTIONS } from './default-template';
+import { formStatus } from './form-rules';
 import { messages } from './messages';
-import type { AnswerInput } from './schemas';
+import type { AnswerInput, ListFormsQuery, OpenFormsInput, UpdateFormInput } from './schemas';
 import { phnomPenhDate, validateAnswers } from './submit-rules';
 
 const t = messages.submit;
@@ -79,4 +85,249 @@ export async function submitFeedback(input: {
   }
 
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forms administration (C-02, FBK-02)
+// ---------------------------------------------------------------------------------------------
+
+type FormSummaryDto = components['schemas']['FeedbackFormSummary'];
+type FormDto = components['schemas']['FeedbackForm'];
+type Tx = Prisma.TransactionClient;
+
+const f = messages.forms;
+
+// Counts only: never select submissions or responses themselves here.
+const formSelect = {
+  id: true,
+  title: true,
+  opensAt: true,
+  closesAt: true,
+  minResponsesToShow: true,
+  section: {
+    select: {
+      id: true,
+      label: true,
+      course: { select: { code: true, title: true } },
+      _count: { select: { enrollments: true } },
+    },
+  },
+  _count: { select: { responses: true } },
+} satisfies Prisma.FeedbackFormSelect;
+
+type FormRow = Prisma.FeedbackFormGetPayload<{ select: typeof formSelect }>;
+
+function toFormSummary(form: FormRow, now: Date): FormSummaryDto {
+  return {
+    id: form.id,
+    title: form.title,
+    section: {
+      id: form.section.id,
+      code: `${form.section.course.code}-${form.section.label}`,
+      courseTitle: form.section.course.title,
+    },
+    opensAt: form.opensAt.toISOString(),
+    closesAt: form.closesAt.toISOString(),
+    status: formStatus(form, now),
+    responseCount: form._count.responses,
+    enrolledCount: form.section._count.enrollments,
+    minResponsesToShow: form.minResponsesToShow,
+  };
+}
+
+/** An error the form can show under one field: same `details` shape as a Zod validation error. */
+function fieldFailure(field: string, message: string): ApiError {
+  return new ApiError('VALIDATION', message, {
+    fieldErrors: { [field]: [message] },
+    formErrors: [],
+  });
+}
+
+/**
+ * Makes everyone who opens or moves forms of one term wait their turn, so two requests at the same
+ * moment cannot both see "no overlapping form" and create duplicates. Returns false if the term is missing.
+ */
+async function lockTerm(tx: Tx, termId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT "id" FROM "Term" WHERE "id" = ${termId} FOR UPDATE`;
+  return rows.length > 0;
+}
+
+/** Windows that only touch (one closes when the other opens) do not overlap. */
+const overlaps = (opensAt: Date, closesAt: Date) =>
+  ({
+    opensAt: { lt: closesAt },
+    closesAt: { gt: opensAt },
+  }) satisfies Prisma.FeedbackFormWhereInput;
+
+/** The template questions in order. Creates the standard template when the database has none yet. */
+async function loadTemplateQuestions(tx: Tx) {
+  // ON CONFLICT DO NOTHING: an existing template is left alone, also when two requests race.
+  const { count } = await tx.feedbackTemplate.createMany({
+    data: [{ name: DEFAULT_TEMPLATE_NAME }],
+    skipDuplicates: true,
+  });
+  const template = await tx.feedbackTemplate.findUniqueOrThrow({
+    where: { name: DEFAULT_TEMPLATE_NAME },
+    select: { id: true },
+  });
+  if (count === 1) {
+    await tx.feedbackTemplateQuestion.createMany({
+      data: DEFAULT_TEMPLATE_QUESTIONS.map((q, i) => ({
+        ...q,
+        templateId: template.id,
+        order: i + 1,
+      })),
+    });
+  }
+  return tx.feedbackTemplateQuestion.findMany({
+    where: { templateId: template.id },
+    orderBy: { order: 'asc' },
+    select: { order: true, type: true, text: true, required: true },
+  });
+}
+
+/**
+ * POST /feedback/forms: open one form per chosen section, or for every section of the term.
+ * Each form gets its own copy of the template questions. Sections that already have a form
+ * overlapping the window are skipped, so running it twice is safe.
+ */
+export async function openForms(
+  session: Pick<AppSession, 'userId'>,
+  input: OpenFormsInput,
+  now: Date = new Date(),
+): Promise<{ created: number; skipped: number }> {
+  const opensAt = new Date(input.opensAt);
+  const closesAt = new Date(input.closesAt);
+  if (closesAt <= now) throw fieldFailure('closesAt', f.closesInPast);
+
+  const result = await db.$transaction(
+    async (tx) => {
+      if (!(await lockTerm(tx, input.termId))) throw fieldFailure('termId', f.termNotFound);
+
+      const chosenIds = input.sectionIds === 'ALL' ? null : [...new Set(input.sectionIds)];
+      const sections = await tx.section.findMany({
+        where: { termId: input.termId, ...(chosenIds ? { id: { in: chosenIds } } : {}) },
+        select: {
+          id: true,
+          feedbackForms: { where: overlaps(opensAt, closesAt), select: { id: true } },
+        },
+      });
+      if (chosenIds && sections.length !== chosenIds.length) {
+        throw fieldFailure('sectionIds', f.sectionsNotInTerm);
+      }
+
+      const toOpen = sections.filter((s) => s.feedbackForms.length === 0);
+      if (toOpen.length > 0) {
+        const questions = await loadTemplateQuestions(tx);
+        const forms = await tx.feedbackForm.createManyAndReturn({
+          data: toOpen.map((s) => ({
+            sectionId: s.id,
+            termId: input.termId,
+            title: input.title,
+            opensAt,
+            closesAt,
+            minResponsesToShow: input.minResponsesToShow,
+            createdById: session.userId,
+          })),
+          select: { id: true },
+        });
+        await tx.feedbackQuestion.createMany({
+          data: forms.flatMap((form) => questions.map((q) => ({ ...q, formId: form.id }))),
+        });
+      }
+      return { created: toOpen.length, skipped: sections.length - toOpen.length };
+    },
+    { timeout: 20_000 }, // a whole term is a few hundred forms
+  );
+
+  if (result.created > 0) {
+    await audit(session, 'feedback_form.open', {
+      type: 'FeedbackForm',
+      metadata: { termId: input.termId, ...result },
+    });
+  }
+  return result;
+}
+
+/** GET /feedback/forms: forms of one term (default: the current term), by section, newest first. */
+export async function listForms(
+  query: ListFormsQuery,
+  now: Date = new Date(),
+): Promise<FormSummaryDto[]> {
+  const termId = query.termId ?? (await getCurrentTerm())?.id;
+  if (!termId) return [];
+
+  const byStatus = {
+    scheduled: { opensAt: { gt: now } },
+    open: { opensAt: { lte: now }, closesAt: { gt: now } },
+    closed: { closesAt: { lte: now } },
+  } satisfies Record<string, Prisma.FeedbackFormWhereInput>;
+
+  const forms = await db.feedbackForm.findMany({
+    where: {
+      termId,
+      ...(query.sectionId ? { sectionId: query.sectionId } : {}),
+      ...(query.status ? byStatus[query.status] : {}),
+    },
+    orderBy: [
+      { section: { course: { code: 'asc' } } },
+      { section: { label: 'asc' } },
+      { opensAt: 'desc' },
+    ],
+    select: formSelect,
+  });
+  return forms.map((form) => toFormSummary(form, now));
+}
+
+/** PATCH /feedback/forms/{id}: change the title or window. Setting closesAt to the past closes it early. */
+export async function updateForm(
+  session: Pick<AppSession, 'userId'>,
+  id: string,
+  input: UpdateFormInput,
+  now: Date = new Date(),
+): Promise<FormDto> {
+  const updated = await db.$transaction(async (tx) => {
+    const found = await tx.feedbackForm.findUnique({ where: { id }, select: { termId: true } });
+    if (!found) throw new ApiError('NOT_FOUND', t.formNotFound);
+
+    if (input.opensAt !== undefined || input.closesAt !== undefined) {
+      // Read the saved window only after the lock, so it cannot change under us.
+      await lockTerm(tx, found.termId);
+      const form = await tx.feedbackForm.findUniqueOrThrow({
+        where: { id },
+        select: { sectionId: true, opensAt: true, closesAt: true },
+      });
+      const opensAt = input.opensAt ? new Date(input.opensAt) : form.opensAt;
+      const closesAt = input.closesAt ? new Date(input.closesAt) : form.closesAt;
+      if (closesAt <= opensAt) throw fieldFailure('closesAt', f.closesBeforeOpens);
+      const clash = await tx.feedbackForm.findFirst({
+        where: { sectionId: form.sectionId, id: { not: id }, ...overlaps(opensAt, closesAt) },
+        select: { id: true },
+      });
+      if (clash) {
+        throw new ApiError('VALIDATION', f.overlap, { fieldErrors: {}, formErrors: [f.overlap] });
+      }
+    }
+
+    return tx.feedbackForm.update({
+      where: { id },
+      data: { title: input.title, opensAt: input.opensAt, closesAt: input.closesAt },
+      select: {
+        ...formSelect,
+        questions: {
+          orderBy: { order: 'asc' },
+          select: { id: true, order: true, type: true, text: true, required: true },
+        },
+      },
+    });
+  });
+
+  await audit(session, 'feedback_form.update', {
+    type: 'FeedbackForm',
+    id,
+    metadata: { fields: Object.keys(input) },
+  });
+  return { ...toFormSummary(updated, now), questions: updated.questions };
 }
