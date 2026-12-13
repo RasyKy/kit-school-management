@@ -102,6 +102,7 @@ function EditForm({ target, onClose, onSaved }: Props & { target: FormSummary })
             name="opensAt"
             type="datetime-local"
             label={t.opensLabel}
+            hint={target.responseCount ? t.opensHasResponses : undefined}
             defaultValue={saved.opensAt}
             errors={errors}
           />

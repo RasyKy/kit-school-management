@@ -71,6 +71,8 @@ export const messages = {
       'Each class gets its own form. Classes that already have a form in this period are skipped.',
     editTitle: (section: string) => `Edit form for ${section}`,
     editDescription: 'To close a form early, set the closing time to now or earlier.',
+    opensHasResponses:
+      'Students have already answered this form. Changing the opening time keeps their answers.',
     allSections: 'All classes of this term',
     sectionsLabel: 'Classes',
     noSections: 'This term has no classes yet.',
