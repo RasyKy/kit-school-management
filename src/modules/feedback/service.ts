@@ -331,3 +331,36 @@ export async function updateForm(
   });
   return { ...toFormSummary(updated, now), questions: updated.questions };
 }
+
+export type FormOptions = {
+  terms: { id: string; name: string; isCurrent: boolean }[];
+  sections: { id: string; termId: string; code: string; courseTitle: string }[];
+};
+
+/** Terms (newest first) and their sections, for the choices on the admin page. */
+export async function listFormOptions(): Promise<FormOptions> {
+  const [terms, sections] = await Promise.all([
+    db.term.findMany({
+      orderBy: { startDate: 'desc' },
+      select: { id: true, name: true, isCurrent: true },
+    }),
+    db.section.findMany({
+      orderBy: [{ course: { code: 'asc' } }, { label: 'asc' }],
+      select: {
+        id: true,
+        termId: true,
+        label: true,
+        course: { select: { code: true, title: true } },
+      },
+    }),
+  ]);
+  return {
+    terms,
+    sections: sections.map((s) => ({
+      id: s.id,
+      termId: s.termId,
+      code: `${s.course.code}-${s.label}`,
+      courseTitle: s.course.title,
+    })),
+  };
+}
