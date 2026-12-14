@@ -7,7 +7,6 @@ import {
   LayoutGridIcon,
   MegaphoneIcon,
   MessageSquareTextIcon,
-  ZapIcon,
   ChevronRightIcon,
   ClipboardListIcon,
   ClockIcon,
@@ -90,15 +89,16 @@ export function WelcomeBand({
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Every dashboard section: a quiet heading row on the page (icon, title, count; one "View ..." link
- * on the right) and the content below it. Only the content gets a box, never the heading, so
- * there is no box inside a box.
+ * Every dashboard section: a quiet heading on the page (icon, title, count) and the content below
+ * it. The heading is the link to the full page and uses the same word as the sidebar, so there is
+ * one name per place and no separate "View all" link. Only the content gets a box, never the
+ * heading, so there is no box inside a box.
  */
 function Section({
   title,
   icon: Icon,
   count,
-  action,
+  href,
   testId,
   step,
   className,
@@ -107,42 +107,43 @@ function Section({
   title: string;
   icon: LucideIcon;
   count?: number;
-  action?: { href: string; label: string };
+  /** Where the section's page lives. The title links there; the word matches the sidebar. */
+  href?: string;
   testId: string;
   step: number;
   className?: string;
   children: ReactNode;
 }) {
   const headingId = `${testId}-heading`;
+  const heading = (
+    <>
+      <Icon className="size-4" aria-hidden="true" />
+      <span id={headingId}>{title}</span>
+      {count !== undefined && count > 0 ? <span aria-hidden="true">· {count}</span> : null}
+    </>
+  );
   return (
     <section
       className={cn('flex flex-col gap-4', reveal(step), className)}
       data-testid={testId}
       aria-labelledby={headingId}
     >
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <Icon className="size-4" aria-hidden="true" />
-          <h2 id={headingId} className="text-sm font-medium">
-            {title}
-          </h2>
-          {count !== undefined && count > 0 ? (
-            <span className="text-sm text-muted-foreground">· {count}</span>
-          ) : null}
-        </div>
-        {action ? (
+      <h2 className="px-1 text-sm font-medium text-muted-foreground">
+        {href ? (
           <Link
-            href={action.href}
-            className="group inline-flex items-center gap-0.5 rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            href={href}
+            className="group -mx-1 inline-flex items-center gap-2 rounded-md px-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {action.label}
+            {heading}
             <ChevronRightIcon
               className="size-4 transition-transform group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </Link>
-        ) : null}
-      </div>
+        ) : (
+          <span className="inline-flex items-center gap-2">{heading}</span>
+        )}
+      </h2>
       {children}
     </section>
   );
@@ -176,7 +177,7 @@ function TodayClasses({
     <Section
       title={t.todayClasses}
       count={classes.length}
-      action={{ href: '/schedule', label: t.openTimetable }}
+      href="/schedule"
       icon={CalendarDaysIcon}
       testId="dashboard-today"
       step={1}
@@ -230,7 +231,7 @@ function LatestAnnouncements({
   return (
     <Section
       title={t.latestAnnouncements}
-      action={{ href: '/announcements', label: t.allAnnouncements }}
+      href="/announcements"
       icon={MegaphoneIcon}
       testId="dashboard-announcements"
       step={step}
@@ -290,6 +291,7 @@ export function StudentDashboard({ data }: { data: Student }) {
         <Section
           title={t.pendingForms}
           count={data.pendingForms.length}
+          href="/feedback"
           icon={MessageSquareTextIcon}
           testId="dashboard-forms"
           step={2}
@@ -342,7 +344,7 @@ export function TeacherDashboard({ data }: { data: Teacher }) {
         {data.feedbackStatus ? (
           <Section
             title={t.feedbackStatus}
-            action={{ href: '/feedback/results', label: t.myResults }}
+            href="/feedback/results"
             icon={ChartColumnIcon}
             testId="dashboard-feedback"
             step={2}
@@ -406,55 +408,48 @@ function Stat({
   label,
   value,
   icon: Icon,
+  href,
   testId,
   alert,
 }: {
   label: string;
   value: number;
   icon: LucideIcon;
+  /** The admin page where this number can be looked into or fixed. */
+  href: string;
   testId: string;
   /** Shows "Needs attention" or "All clear" (word plus colour) under the number. */
   alert?: boolean;
 }) {
   const warn = alert === true && value > 0;
   return (
-    <Card className="gap-2.5 px-6 py-6" data-testid={testId}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <Icon
-          className={cn('size-4.5 shrink-0', warn ? 'text-destructive' : 'text-muted-foreground')}
-          aria-hidden="true"
-        />
-      </div>
-      <p className="text-3xl font-semibold tracking-tight">{value}</p>
-      {alert ? (
-        <p className={cn('text-xs font-medium', warn ? 'text-destructive' : 'text-success')}>
-          {warn ? t.needsAttention : t.allClear}
-        </p>
-      ) : (
-        // Keeps every tile the same height whether or not it has a status line.
-        <p className="text-xs" aria-hidden="true">
-          &nbsp;
-        </p>
-      )}
-    </Card>
-  );
-}
-
-function Shortcut({ href, label, icon: Icon }: { href: string; label: string; icon: LucideIcon }) {
-  return (
     <Link
       href={href}
-      className="group flex items-center gap-3 rounded-xl border bg-card p-5 text-sm font-medium transition-colors outline-none hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      className="group block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="flex size-9 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-        <Icon className="size-4.5" aria-hidden="true" />
-      </span>
-      <span className="flex-1">{label}</span>
-      <ChevronRightIcon
-        className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-        aria-hidden="true"
-      />
+      <Card
+        className="h-full gap-2.5 px-6 py-6 transition-colors group-hover:border-primary/40"
+        data-testid={testId}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <Icon
+            className={cn('size-4.5 shrink-0', warn ? 'text-destructive' : 'text-muted-foreground')}
+            aria-hidden="true"
+          />
+        </div>
+        <p className="text-3xl font-semibold tracking-tight">{value}</p>
+        {alert ? (
+          <p className={cn('text-xs font-medium', warn ? 'text-destructive' : 'text-success')}>
+            {warn ? t.needsAttention : t.allClear}
+          </p>
+        ) : (
+          // Keeps every tile the same height whether or not it has a status line.
+          <p className="text-xs" aria-hidden="true">
+            &nbsp;
+          </p>
+        )}
+      </Card>
     </Link>
   );
 }
@@ -474,6 +469,7 @@ export function AdminDashboard({ data }: { data: Admin }) {
             label={t.conflicts}
             value={data.conflictCount}
             icon={TriangleAlertIcon}
+            href="/admin/conflicts"
             testId="dashboard-count-conflicts"
             alert
           />
@@ -481,6 +477,7 @@ export function AdminDashboard({ data }: { data: Admin }) {
             label={t.capacityWarnings}
             value={data.capacityWarningCount}
             icon={BuildingIcon}
+            href="/admin/conflicts"
             testId="dashboard-count-capacity"
             alert
           />
@@ -488,39 +485,30 @@ export function AdminDashboard({ data }: { data: Admin }) {
             label={t.openForms}
             value={data.openForms}
             icon={ClipboardListIcon}
+            href="/admin/feedback"
             testId="dashboard-count-forms"
           />
           <Stat
             label={t.users}
             value={data.counts.users}
             icon={UsersIcon}
+            href="/admin/users"
             testId="dashboard-count-users"
           />
           <Stat
             label={t.rooms}
             value={data.counts.rooms}
             icon={DoorOpenIcon}
+            href="/admin/rooms"
             testId="dashboard-count-rooms"
           />
           <Stat
             label={t.sections}
             value={data.counts.sections}
             icon={LayersIcon}
+            href="/admin/sections"
             testId="dashboard-count-sections"
           />
-        </div>
-      </section>
-      <section aria-labelledby="dashboard-shortcuts" className={cn('space-y-4', reveal(2))}>
-        <div className="flex items-center gap-2 px-1 text-muted-foreground">
-          <ZapIcon className="size-4" aria-hidden="true" />
-          <h2 id="dashboard-shortcuts" className="text-sm font-medium">
-            {t.shortcuts}
-          </h2>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-3">
-          <Shortcut href="/admin/users" label={t.manageUsers} icon={UsersIcon} />
-          <Shortcut href="/admin/conflicts" label={t.conflictsAction} icon={TriangleAlertIcon} />
-          <Shortcut href="/admin/feedback" label={t.manageForms} icon={ClipboardListIcon} />
         </div>
       </section>
     </div>

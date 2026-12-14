@@ -2,7 +2,7 @@
 export const messages = {
   nav: {
     giveFeedback: 'Feedback',
-    myResults: 'Results',
+    myResults: 'Feedback',
     manageForms: 'Forms',
     reports: 'Reports',
   },
