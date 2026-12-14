@@ -7,6 +7,9 @@ import type { components } from '@/lib/api/schema';
 import { audit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { can } from '@/lib/rbac';
+import { countOpenForms, getPendingForms, getTeacherFeedbackStatus } from '@/modules/feedback';
+import { countUsers } from '@/modules/platform';
+import { countOpenConflicts, getCurrentTerm, getTodaySessions } from '@/modules/schedule';
 import { messages } from './messages';
 import type {
   CreateAnnouncementInput,
@@ -316,5 +319,81 @@ export async function postingOptionsFor(viewer: Viewer): Promise<PostingOptions>
       id: s.id,
       name: `${s.course.code} ${s.course.title} (${s.label})`,
     })),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dashboard (D-07, PRT-04). Built only from the other modules' public functions (`index.ts`), plus
+// reading the shared Room and Section tables for the admin counts.
+// ---------------------------------------------------------------------------------------------
+
+export type DashboardDto =
+  | components['schemas']['StudentDashboard']
+  | components['schemas']['TeacherDashboard']
+  | components['schemas']['AdminDashboard'];
+
+const LATEST_ANNOUNCEMENTS = 5;
+const PHNOM_PENH_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** Today's date as YYYY-MM-DD in Cambodian time, whatever the server clock's zone is. */
+export function todayInPhnomPenh(now: Date = new Date()): string {
+  return new Date(now.getTime() + PHNOM_PENH_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Which dashboard a user gets follows their permissions, never their role name: whoever runs the
+ * school (users or schedule) sees the admin one, whoever gives feedback the student one, and the
+ * rest (people who teach) the teacher one.
+ */
+export type DashboardKind = DashboardDto['kind'];
+export function dashboardKindFor(role: Role): DashboardKind {
+  if (can(role, 'users.manage') || can(role, 'schedule.manage')) return 'admin';
+  if (can(role, 'feedback.submit')) return 'student';
+  return 'teacher';
+}
+
+export async function getDashboard(viewer: Viewer, now: Date = new Date()): Promise<DashboardDto> {
+  const kind = dashboardKindFor(viewer.role);
+
+  if (kind === 'admin') {
+    const term = await getCurrentTerm();
+    const [users, rooms, sections, conflicts, openForms] = await Promise.all([
+      countUsers(),
+      db.room.count({ where: { isActive: true } }),
+      db.section.count({ where: term ? { termId: term.id } : {} }),
+      term ? countOpenConflicts(term.id) : { conflictCount: 0, capacityWarningCount: 0 },
+      term ? countOpenForms(term.id) : 0,
+    ]);
+    return {
+      kind: 'admin',
+      counts: { users: users.total, rooms, sections },
+      conflictCount: conflicts.conflictCount,
+      capacityWarningCount: conflicts.capacityWarningCount,
+      openForms,
+    };
+  }
+
+  const [todayClasses, announcements] = await Promise.all([
+    getTodaySessions(viewer.userId, todayInPhnomPenh(now)),
+    latestAnnouncementsFor(viewer.userId, LATEST_ANNOUNCEMENTS, now),
+  ]);
+
+  if (kind === 'student') {
+    return {
+      kind: 'student',
+      todayClasses,
+      announcements,
+      pendingForms: await getPendingForms(viewer.userId),
+    };
+  }
+
+  // Teacher: the feedback block only with feedback.view_own (the school may switch it off).
+  return {
+    kind: 'teacher',
+    todayClasses,
+    announcements,
+    ...(can(viewer.role, 'feedback.view_own')
+      ? { feedbackStatus: await getTeacherFeedbackStatus(viewer.userId) }
+      : {}),
   };
 }
