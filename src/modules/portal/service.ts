@@ -1,3 +1,209 @@
 // Business logic and row-level checks for the portal module (owner D).
 // Takes plain inputs, returns plain data. Route handlers stay thin and call into here.
-export {};
+import type { Prisma } from '@/generated/prisma/client';
+import type { AnnouncementAudience, Role } from '@/generated/prisma/enums';
+import { ApiError } from '@/lib/api/errors';
+import type { components } from '@/lib/api/schema';
+import { audit } from '@/lib/audit';
+import { db } from '@/lib/db';
+import { can } from '@/lib/rbac';
+import { messages } from './messages';
+import type { CreateAnnouncementInput, ListAnnouncementsQuery } from './schemas';
+
+const t = messages.announcements;
+
+export type AnnouncementDto = components['schemas']['Announcement'];
+
+/** Who is asking: enough to apply the audience rules. */
+export type Viewer = { userId: string; role: Role };
+
+// ROLE_STUDENT and ROLE_TEACHER name an audience of that role (docs/openapi.yaml `Audience`).
+const ROLE_AUDIENCE: Partial<Record<Role, AnnouncementAudience>> = {
+  STUDENT: 'ROLE_STUDENT',
+  TEACHER: 'ROLE_TEACHER',
+};
+
+/** Whoever can post to everyone (an admin, or an academic clerk) also reads and manages everything. */
+const managesAll = (viewer: Viewer) => can(viewer.role, 'announcements.post_all');
+
+const announcementSelect = {
+  id: true,
+  title: true,
+  body: true,
+  audience: true,
+  cohortId: true,
+  sectionId: true,
+  pinned: true,
+  publishedAt: true,
+  expiresAt: true,
+  authorId: true,
+  author: { select: { id: true, name: true } },
+} satisfies Prisma.AnnouncementSelect;
+
+type AnnouncementRow = Prisma.AnnouncementGetPayload<{ select: typeof announcementSelect }>;
+
+function toDto(row: AnnouncementRow): AnnouncementDto {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    audience: row.audience,
+    cohortId: row.cohortId,
+    sectionId: row.sectionId,
+    pinned: row.pinned,
+    publishedAt: row.publishedAt.toISOString(),
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    author: { id: row.author.id, name: row.author.name },
+  };
+}
+
+/** Not expired: no expiry, or the expiry is still ahead. */
+const notExpired = (now: Date): Prisma.AnnouncementWhereInput => ({
+  OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+});
+
+/**
+ * PRT-07 / docs/auth.md section 4: an announcement is visible when its audience includes the viewer:
+ * everyone (ALL), their role, their batch, a class they are enrolled in or teach. Authors always see
+ * their own. Someone who manages all announcements sees all of them.
+ */
+export function visibleTo(viewer: Viewer): Prisma.AnnouncementWhereInput {
+  if (managesAll(viewer)) return {};
+  const roleAudience = ROLE_AUDIENCE[viewer.role];
+  return {
+    OR: [
+      { audience: 'ALL' },
+      ...(roleAudience ? [{ audience: roleAudience }] : []),
+      { audience: 'COHORT', cohort: { members: { some: { userId: viewer.userId } } } },
+      {
+        audience: 'SECTION',
+        section: {
+          OR: [
+            { teacherId: viewer.userId },
+            { enrollments: { some: { studentId: viewer.userId } } },
+          ],
+        },
+      },
+      { authorId: viewer.userId },
+    ],
+  };
+}
+
+/** Pinned first, then newest; the id keeps the order stable when two share a time. */
+const newestFirst: Prisma.AnnouncementOrderByWithRelationInput[] = [
+  { pinned: 'desc' },
+  { publishedAt: 'desc' },
+  { id: 'desc' },
+];
+
+/** GET /announcements: what this viewer may read, expired ones hidden. */
+export async function listAnnouncements(
+  viewer: Viewer,
+  query: ListAnnouncementsQuery,
+  now: Date = new Date(),
+): Promise<{ data: AnnouncementDto[]; page: number; pageSize: number; total: number }> {
+  const where: Prisma.AnnouncementWhereInput = { AND: [visibleTo(viewer), notExpired(now)] };
+  const [rows, total] = await Promise.all([
+    db.announcement.findMany({
+      where,
+      orderBy: newestFirst,
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+      select: announcementSelect,
+    }),
+    db.announcement.count({ where }),
+  ]);
+  return { data: rows.map(toDto), page: query.page, pageSize: query.pageSize, total };
+}
+
+/**
+ * GET /announcements/{id}. 404, never 403, when the viewer is not in the audience, so nobody can
+ * learn that an announcement exists. An expired one stays readable for its author and for whoever
+ * manages all announcements, so it can still be edited or removed.
+ */
+export async function getAnnouncement(
+  viewer: Viewer,
+  id: string,
+  now: Date = new Date(),
+): Promise<AnnouncementDto> {
+  const row = await db.announcement.findFirst({
+    where: { AND: [{ id }, visibleTo(viewer)] },
+    select: announcementSelect,
+  });
+  const expired = row?.expiresAt != null && row.expiresAt <= now;
+  const mayReadExpired = row !== null && (managesAll(viewer) || row.authorId === viewer.userId);
+  if (!row || (expired && !mayReadExpired)) throw new ApiError('NOT_FOUND', t.notFound);
+  return toDto(row);
+}
+
+function fieldFailure(field: string, message: string, code: 'VALIDATION' | 'FORBIDDEN') {
+  return new ApiError(code, message, { fieldErrors: { [field]: [message] }, formErrors: [] });
+}
+
+/**
+ * PRT-06 / docs/auth.md section 4. Everyone, a role or a batch needs `announcements.post_all`. A class
+ * needs `announcements.post_section`, and a teacher may only post to a class they teach (unless they
+ * also have `announcements.post_all`). The route already checked that one of the two is held.
+ */
+export async function createAnnouncement(
+  viewer: Viewer,
+  input: CreateAnnouncementInput,
+): Promise<AnnouncementDto> {
+  const all = managesAll(viewer);
+
+  if (input.audience === 'SECTION') {
+    const section = await db.section.findUnique({
+      where: { id: input.sectionId },
+      select: { id: true, teacherId: true },
+    });
+    if (!section) throw fieldFailure('sectionId', t.sectionMissing, 'VALIDATION');
+    if (!all && section.teacherId !== viewer.userId) {
+      throw fieldFailure('sectionId', t.notYourSection, 'FORBIDDEN');
+    }
+  } else {
+    if (!all) throw new ApiError('FORBIDDEN', t.cannotPostToAudience);
+    if (input.audience === 'COHORT') {
+      const cohort = await db.cohort.findUnique({
+        where: { id: input.cohortId },
+        select: { id: true },
+      });
+      if (!cohort) throw fieldFailure('cohortId', t.cohortMissing, 'VALIDATION');
+    }
+  }
+
+  const row = await db.announcement.create({
+    data: {
+      authorId: viewer.userId,
+      title: input.title,
+      body: input.body,
+      audience: input.audience,
+      cohortId: input.audience === 'COHORT' ? input.cohortId : null,
+      sectionId: input.audience === 'SECTION' ? input.sectionId : null,
+      pinned: input.pinned,
+      expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+    },
+    select: announcementSelect,
+  });
+  await audit(viewer, 'announcement.create', { type: 'Announcement', id: row.id });
+  return toDto(row);
+}
+
+/** The newest announcements a user may read, for the dashboard (`portal.getLatestAnnouncements`). */
+export async function latestAnnouncementsFor(
+  userId: string,
+  limit: number,
+  now: Date = new Date(),
+): Promise<AnnouncementDto[]> {
+  if (limit <= 0) return [];
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { role: true, isActive: true },
+  });
+  if (!user || !user.isActive) return [];
+  const { data } = await listAnnouncements(
+    { userId, role: user.role },
+    { page: 1, pageSize: Math.min(limit, 100) },
+    now,
+  );
+  return data.slice(0, limit);
+}
