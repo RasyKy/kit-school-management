@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: KIT School System API
-  version: 1.2.0
+  version: 1.3.0
   summary: Frozen REST contract for the KIT School System (SRS section 6).
   description: |
     FROZEN CONTRACT v1.0 (2026-12-09). Changes need a PR reviewed by the team lead.
@@ -14,6 +14,10 @@ info:
     v1.2 (2026-12-14, ticket PRT-13, approved by the lead) is additive only: unread announcements.
     `Announcement` gains `read` (this caller has opened it; their own posts are always read), and
     `POST /announcements/{id}/read` marks one as read. New table `AnnouncementRead` in the schema.
+
+    v1.3 (2026-12-14, tickets SCH-03 and SCH-05, approved by the lead) fixes two gaps found by B: new
+    `DELETE /courses/{id}` (409 while the course still has sections), and `POST /sessions/check` returns
+    `CapacityCheckWarning` (no `sessionId`, because a dry-run for a new session has no id yet).
 
     Conventions (SRS 6.1)
     - Auth: Better Auth session cookie. 401 = no session, 403 = missing permission or not owner.
@@ -841,6 +845,18 @@ paths:
                   data: { $ref: '#/components/schemas/Course' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [courses]
+      operationId: deleteCourse
+      summary: Delete a course
+      description: Refused with 409 CONFLICT while the course still has sections (delete or move them first).
+      x-permission: schedule.manage
+      x-requirements: [SCH-03]
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   # ---------------------------------------------------------------- sections
   /sections:
@@ -1068,7 +1084,7 @@ paths:
                     required: [conflicts, warnings]
                     properties:
                       conflicts: { type: array, items: { $ref: '#/components/schemas/Conflict' } }
-                      warnings: { type: array, items: { $ref: '#/components/schemas/CapacityWarning' } }
+                      warnings: { type: array, items: { $ref: '#/components/schemas/CapacityCheckWarning' } }
         '400': { $ref: '#/components/responses/Validation' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /sessions/import:
@@ -2229,6 +2245,15 @@ components:
       required: [sessionId, section, room, roomCapacity, enrolledCount]
       properties:
         sessionId: { type: string }
+        section: { type: string }
+        room: { type: string }
+        roomCapacity: { type: integer }
+        enrolledCount: { type: integer }
+    CapacityCheckWarning:
+      description: A room-too-small warning from the dry-run check; there is no session id yet.
+      type: object
+      required: [section, room, roomCapacity, enrolledCount]
+      properties:
         section: { type: string }
         room: { type: string }
         roomCapacity: { type: integer }

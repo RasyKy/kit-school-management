@@ -61,10 +61,11 @@ const op = (operationId: string) => {
 };
 
 describe('openapi.yaml contract (A-06)', () => {
-  it('A-06 is version 1.2.0 and lists the v1.1 and v1.2 changes in its description', () => {
-    expect(text).toMatch(/^ {2}version: 1\.2\.0$/m);
+  it('A-06 is version 1.3.0 and lists the v1.1, v1.2 and v1.3 changes in its description', () => {
+    expect(text).toMatch(/^ {2}version: 1\.3\.0$/m);
     expect(text).toContain('v1.1 (2026-12-11, ticket A-06');
     expect(text).toContain('v1.2 (2026-12-14, ticket PRT-13');
+    expect(text).toContain('v1.3 (2026-12-14, tickets SCH-03 and SCH-05');
   });
 
   it('A-06 finds a realistic number of operations (the parser works)', () => {
@@ -190,5 +191,28 @@ describe('contract v1.2 unread announcements (PRT-13)', () => {
     );
     expect(schema).toMatch(/required: \[.*\bread\b.*\]/);
     expect(schema).toContain('read:');
+  });
+});
+
+describe('contract v1.3 course delete and dry-run capacity warning (SCH-03, SCH-05)', () => {
+  it('SCH-03 a course can be deleted, and 409 means it still has sections', () => {
+    const o = op('deleteCourse');
+    expect(`${o.method} ${o.path}`).toBe('delete /courses/{id}');
+    expect(o.body).toMatch(/x-permission: schedule\.manage/);
+    expect(o.body).toContain("'204'");
+    expect(o.body).toContain("'409'");
+    expect(o.body).toContain('#/components/responses/NotFound');
+  });
+
+  it('SCH-05 the dry-run check returns warnings without a session id', () => {
+    const o = op('checkSession');
+    expect(o.body).toContain('#/components/schemas/CapacityCheckWarning');
+    expect(o.body).not.toContain('#/components/schemas/CapacityWarning');
+    const schema = text.slice(
+      text.indexOf('    CapacityCheckWarning:'),
+      text.indexOf('    TimetableEntry:'),
+    );
+    expect(schema).not.toContain('sessionId');
+    expect(schema).toMatch(/required: \[section, room, roomCapacity, enrolledCount\]/);
   });
 });
