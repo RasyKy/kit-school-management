@@ -5,7 +5,7 @@
 # B         @Sophanyrauth             schedule        (Chhan Sophanyrauth)
 # C         @limhokan24-glitch        feedback, security, ops   (Lim Hokan)
 # D         @Sophorn-Sok              portal, UX, QA  (Sok Sophorn)
-# Matched by the names on their GitHub profiles; fix a line here if a login changes.
+# Logins confirmed by the lead on 14 Dec 2026; fix a line here if a login changes.
 
 # --- A: everything not listed below (platform, design system, imports, .github, Docker, docs) ---
 *                                          @RasyKy

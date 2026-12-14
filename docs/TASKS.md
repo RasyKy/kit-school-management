@@ -8,14 +8,14 @@
 
 Each person owns whole folders, so all four can push on the same day without editing each other's files. The frozen contracts (`prisma/schema.prisma`, `docs/openapi.yaml`, `docs/auth.md`, `docs/seed-plan.md`) are the interface between modules: code against them, never against a teammate's unfinished code. Hand teammates the [SRS](https://claude.ai/artifact/Vj1MexDGbH4e5FS8jezMF1) together with this doc; the SRS says what to build, this doc says who builds what and when.
 
-Names for B, C and D are placeholders. Swap them in this table once team strengths are known.
+Names and GitHub logins for B, C and D were confirmed by the lead on 14 Dec 2026.
 
 | Role | Person | Owns (P0 requirement IDs) | Folders owned |
 |---|---|---|---|
 | A: Lead, platform, design system, imports | Ky Rasy (JIM) | PRT-01, 02, 03, 05; SCH-12 (timetable import); NFR-05, 06, 12, 13, 15; Excel import library; design tokens | `prisma/` (except `seed/` module files), `src/lib/` (except `logger.ts`), `src/app/(auth)/`, `src/app/(admin)/admin/{users,timetable-import}/`, `src/app/api/auth/`, `src/app/api/v1/{me,users,health,sessions/import}/`, `src/modules/platform/`, `docs/design/`, `.github/`, Docker files, `CLAUDE.md` |
-| B: Schedule | Chhan Sophanyrauth (placeholder) | SCH-01 to 10, NFR-08 | `src/modules/schedule/`, `src/app/(portal)/schedule/`, `src/app/(admin)/admin/{terms,cohorts,rooms,courses,sections,conflicts}/`, `src/app/api/v1/{terms,cohorts,rooms,courses,sections,sessions,timetable,conflicts}/` (except `sessions/import`), `prisma/seed/schedule.ts` |
-| C: Feedback, security, ops | Lim Hokan (placeholder) | FBK-01 to 09; NFR-02, 04, 07, 14, 16 | `src/modules/feedback/`, `src/app/(portal)/feedback/`, `src/app/(admin)/admin/feedback/`, `src/app/api/v1/feedback/`, `prisma/seed/feedback.ts`, `src/lib/logger.ts`, `scripts/{backup,load}/`, the `headers()` block in `next.config.ts` |
-| D: Portal, UX, QA | Sok Sophorn (placeholder) | PRT-04, 06, 07, 08, 10, 12; NFR-09 to 11; E2E suite | `src/modules/portal/`, `src/app/(portal)/{dashboard,announcements}/`, `src/app/api/v1/{announcements,dashboard}/`, `src/components/layout/`, `src/components/timetable-grid/`, `e2e/`, `prisma/seed/portal.ts`, `docs/USER_GUIDE.md` |
+| B: Schedule | Chhan Sophanyrauth | SCH-01 to 10, NFR-08 | `src/modules/schedule/`, `src/app/(portal)/schedule/`, `src/app/(admin)/admin/{terms,cohorts,rooms,courses,sections,conflicts}/`, `src/app/api/v1/{terms,cohorts,rooms,courses,sections,sessions,timetable,conflicts}/` (except `sessions/import`), `prisma/seed/schedule.ts` |
+| C: Feedback, security, ops | Lim Hokan | FBK-01 to 09; NFR-02, 04, 07, 14, 16 | `src/modules/feedback/`, `src/app/(portal)/feedback/`, `src/app/(admin)/admin/feedback/`, `src/app/api/v1/feedback/`, `prisma/seed/feedback.ts`, `src/lib/logger.ts`, `scripts/{backup,load}/`, the `headers()` block in `next.config.ts` |
+| D: Portal, UX, QA | Sok Sophorn | PRT-04, 06, 07, 08, 10, 12; NFR-09 to 11; E2E suite | `src/modules/portal/`, `src/app/(portal)/{dashboard,announcements}/`, `src/app/api/v1/{announcements,dashboard}/`, `src/components/layout/`, `src/components/timetable-grid/`, `e2e/`, `prisma/seed/portal.ts`, `docs/USER_GUIDE.md` |
 
 Four changes from the SRS split (section 8.1) balance the load:
 

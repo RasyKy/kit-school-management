@@ -43,7 +43,7 @@ Exception, taking over a ticket: the lead (Ky Rasy) may do a teammate's ticket t
 | C: Lim Hokan | feedback, security, ops | `src/modules/feedback/`, `src/app/(portal)/feedback/`, `src/app/(admin)/admin/feedback/`, `src/app/api/v1/feedback/`, `prisma/seed/feedback.ts`, `src/lib/logger.ts`, `scripts/{backup,load}/`, the `headers()` block in `next.config.ts` |
 | D: Sok Sophorn | portal, UX, QA | `src/modules/portal/`, `src/app/(portal)/{dashboard,announcements}/`, `src/app/api/v1/{announcements,dashboard}/`, `src/components/layout/`, `src/components/timetable-grid/`, `e2e/`, `prisma/seed/portal.ts`, `docs/USER_GUIDE.md` |
 
-(B to D names are placeholders until confirmed; the ownership table in `docs/TASKS.md` wins.)
+(Names confirmed by the lead on 14 Dec 2026. If the ownership table in `docs/TASKS.md` ever differs, it wins.)
 
 Inside a module (`src/modules/<name>/`):
 - `index.ts`: the ONLY file other modules may import. Its exported signatures are fixed; changing one needs approval from every caller.
