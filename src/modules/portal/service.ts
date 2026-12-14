@@ -8,7 +8,11 @@ import { audit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { can } from '@/lib/rbac';
 import { messages } from './messages';
-import type { CreateAnnouncementInput, ListAnnouncementsQuery } from './schemas';
+import type {
+  CreateAnnouncementInput,
+  ListAnnouncementsQuery,
+  UpdateAnnouncementInput,
+} from './schemas';
 
 const t = messages.announcements;
 
@@ -89,6 +93,11 @@ export function visibleTo(viewer: Viewer): Prisma.AnnouncementWhereInput {
   };
 }
 
+/** Whether this viewer may edit or delete the announcement (PRT-08): its author, or an all-rights poster. */
+export function canManage(viewer: Viewer, item: { author: { id: string } }): boolean {
+  return managesAll(viewer) || item.author.id === viewer.userId;
+}
+
 /** Pinned first, then newest; the id keeps the order stable when two share a time. */
 const newestFirst: Prisma.AnnouncementOrderByWithRelationInput[] = [
   { pinned: 'desc' },
@@ -140,6 +149,37 @@ function fieldFailure(field: string, message: string, code: 'VALIDATION' | 'FORB
   return new ApiError(code, message, { fieldErrors: { [field]: [message] }, formErrors: [] });
 }
 
+type Target = {
+  audience: AnnouncementAudience;
+  cohortId?: string | null;
+  sectionId?: string | null;
+};
+
+/** The posting rules of PRT-06, shared by create and edit (PRT-08): who may use which audience. */
+async function assertMayPost(viewer: Viewer, input: Target): Promise<void> {
+  const all = managesAll(viewer);
+
+  if (input.audience === 'SECTION') {
+    const section = await db.section.findUnique({
+      where: { id: input.sectionId ?? '' },
+      select: { id: true, teacherId: true },
+    });
+    if (!section) throw fieldFailure('sectionId', t.sectionMissing, 'VALIDATION');
+    if (!all && section.teacherId !== viewer.userId) {
+      throw fieldFailure('sectionId', t.notYourSection, 'FORBIDDEN');
+    }
+    return;
+  }
+  if (!all) throw new ApiError('FORBIDDEN', t.cannotPostToAudience);
+  if (input.audience === 'COHORT') {
+    const cohort = await db.cohort.findUnique({
+      where: { id: input.cohortId ?? '' },
+      select: { id: true },
+    });
+    if (!cohort) throw fieldFailure('cohortId', t.cohortMissing, 'VALIDATION');
+  }
+}
+
 /**
  * PRT-06 / docs/auth.md section 4. Everyone, a role or a batch needs `announcements.post_all`. A class
  * needs `announcements.post_section`, and a teacher may only post to a class they teach (unless they
@@ -149,27 +189,7 @@ export async function createAnnouncement(
   viewer: Viewer,
   input: CreateAnnouncementInput,
 ): Promise<AnnouncementDto> {
-  const all = managesAll(viewer);
-
-  if (input.audience === 'SECTION') {
-    const section = await db.section.findUnique({
-      where: { id: input.sectionId },
-      select: { id: true, teacherId: true },
-    });
-    if (!section) throw fieldFailure('sectionId', t.sectionMissing, 'VALIDATION');
-    if (!all && section.teacherId !== viewer.userId) {
-      throw fieldFailure('sectionId', t.notYourSection, 'FORBIDDEN');
-    }
-  } else {
-    if (!all) throw new ApiError('FORBIDDEN', t.cannotPostToAudience);
-    if (input.audience === 'COHORT') {
-      const cohort = await db.cohort.findUnique({
-        where: { id: input.cohortId },
-        select: { id: true },
-      });
-      if (!cohort) throw fieldFailure('cohortId', t.cohortMissing, 'VALIDATION');
-    }
-  }
+  await assertMayPost(viewer, input);
 
   const row = await db.announcement.create({
     data: {
@@ -186,6 +206,61 @@ export async function createAnnouncement(
   });
   await audit(viewer, 'announcement.create', { type: 'Announcement', id: row.id });
   return toDto(row);
+}
+
+/**
+ * The announcement to change or delete (PRT-08). 404 when the viewer cannot see it, 403 when they can
+ * but are neither its author nor someone who manages all announcements (docs/auth.md section 4).
+ */
+async function loadOwned(viewer: Viewer, id: string) {
+  const row = await db.announcement.findFirst({
+    where: { AND: [{ id }, visibleTo(viewer)] },
+    select: announcementSelect,
+  });
+  if (!row) throw new ApiError('NOT_FOUND', t.notFound);
+  if (!managesAll(viewer) && row.authorId !== viewer.userId) {
+    throw new ApiError('FORBIDDEN', t.notAuthor);
+  }
+  return row;
+}
+
+/** PATCH /announcements/{id}. Changing the audience or its batch or class re-runs the posting rules. */
+export async function updateAnnouncement(
+  viewer: Viewer,
+  id: string,
+  input: UpdateAnnouncementInput,
+): Promise<AnnouncementDto> {
+  await loadOwned(viewer, id);
+  if (input.audience) await assertMayPost(viewer, { ...input, audience: input.audience });
+
+  const row = await db.announcement.update({
+    where: { id },
+    data: {
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.body !== undefined ? { body: input.body } : {}),
+      ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+      ...(input.expiresAt !== undefined
+        ? { expiresAt: input.expiresAt === null ? null : new Date(input.expiresAt) }
+        : {}),
+      ...(input.audience
+        ? {
+            audience: input.audience,
+            cohortId: input.audience === 'COHORT' ? input.cohortId : null,
+            sectionId: input.audience === 'SECTION' ? input.sectionId : null,
+          }
+        : {}),
+    },
+    select: announcementSelect,
+  });
+  await audit(viewer, 'announcement.update', { type: 'Announcement', id });
+  return toDto(row);
+}
+
+/** DELETE /announcements/{id}. */
+export async function deleteAnnouncement(viewer: Viewer, id: string): Promise<void> {
+  await loadOwned(viewer, id);
+  await db.announcement.delete({ where: { id } });
+  await audit(viewer, 'announcement.delete', { type: 'Announcement', id });
 }
 
 /** The newest announcements a user may read, for the dashboard (`portal.getLatestAnnouncements`). */

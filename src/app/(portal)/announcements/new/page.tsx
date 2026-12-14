@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/patterns/page-header';
 import { getValidSession } from '@/lib/session';
 import { messages } from '@/modules/portal/messages';
 import { postingOptionsFor } from '@/modules/portal/service';
-import { NewAnnouncementForm } from './new-announcement-form';
+import { AnnouncementForm } from '../announcement-form';
 
 const t = messages.announcements;
 export const metadata: Metadata = { title: t.newTitle };
@@ -20,7 +20,7 @@ export default async function NewAnnouncementPage() {
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 p-4 sm:p-6">
       <PageHeader title={t.newTitle} description={t.newDescription} />
-      <NewAnnouncementForm options={options} />
+      <AnnouncementForm options={options} />
     </main>
   );
 }

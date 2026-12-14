@@ -18,8 +18,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api/client';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client-errors';
 import { messages } from '@/modules/portal/messages';
-import { createAnnouncementSchema } from '@/modules/portal/schemas';
-import type { PostingOptions } from '@/modules/portal/service';
+import {
+  createAnnouncementSchema,
+  updateAnnouncementSchema,
+  type CreateAnnouncementInput,
+  type UpdateAnnouncementInput,
+} from '@/modules/portal/schemas';
+import { fromDateTimeInput, toDateTimeInput } from '@/modules/portal/format';
+import type { AnnouncementDto, PostingOptions } from '@/modules/portal/service';
 
 const t = messages.announcements;
 const BODY_MAX = 5000;
@@ -28,9 +34,18 @@ type FieldName = (typeof FIELDS)[number];
 type Errors = Partial<Record<FieldName, string>>;
 type Audience = PostingOptions['audiences'][number];
 
-export function NewAnnouncementForm({ options }: { options: PostingOptions }) {
+/** Create (no `existing`) or edit (PATCH only what changed) an announcement. */
+export function AnnouncementForm({
+  options,
+  existing,
+}: {
+  options: PostingOptions;
+  existing?: AnnouncementDto;
+}) {
   const router = useRouter();
-  const [audience, setAudience] = useState<Audience>(options.audiences[0] ?? 'SECTION');
+  const [audience, setAudience] = useState<Audience>(
+    existing?.audience ?? options.audiences[0] ?? 'SECTION',
+  );
   const [cohortId, setCohortId] = useState('');
   const [sectionId, setSectionId] = useState('');
   const [pinned, setPinned] = useState(false);
@@ -48,15 +63,37 @@ export function NewAnnouncementForm({ options }: { options: PostingOptions }) {
     setFormError(null);
     const form = new FormData(event.currentTarget);
     const expires = String(form.get('expiresAt') ?? '');
-    const parsed = createAnnouncementSchema.safeParse({
-      title: String(form.get('title') ?? ''),
-      body: String(form.get('body') ?? ''),
-      audience,
+    const expiresAt = expires ? fromDateTimeInput(expires) : null;
+    if (expires && !expiresAt) return setErrors({ expiresAt: t.expiresInvalid });
+    const title = String(form.get('title') ?? '');
+    const body = String(form.get('body') ?? '');
+    const target = {
       ...(audience === 'COHORT' ? { cohortId: cohortId || undefined } : {}),
       ...(audience === 'SECTION' ? { sectionId: sectionId || undefined } : {}),
-      pinned,
-      ...(expires ? { expiresAt: new Date(expires).toISOString() } : {}),
-    });
+    };
+
+    let request: Record<string, unknown>;
+    if (!existing) {
+      request = { title, body, audience, ...target, pinned, ...(expiresAt ? { expiresAt } : {}) };
+    } else {
+      // Edit: send only what changed, so a teacher fixing a typo is not re-checked against the class.
+      const sameTarget =
+        audience === existing.audience &&
+        (audience !== 'COHORT' || cohortId === existing.cohortId) &&
+        (audience !== 'SECTION' || sectionId === existing.sectionId);
+      request = {
+        ...(title.trim() !== existing.title ? { title } : {}),
+        ...(body.trim() !== existing.body ? { body } : {}),
+        ...(pinned !== existing.pinned ? { pinned } : {}),
+        ...(expiresAt !== (existing.expiresAt ?? null) ? { expiresAt } : {}),
+        ...(sameTarget ? {} : { audience, ...target }),
+      };
+      if (Object.keys(request).length === 0) return router.push(`/announcements/${existing.id}`);
+    }
+
+    const parsed = existing
+      ? updateAnnouncementSchema.safeParse(request)
+      : createAnnouncementSchema.safeParse(request);
     if (!parsed.success) {
       const found: Errors = {};
       for (const issue of parsed.error.issues) {
@@ -69,9 +106,16 @@ export function NewAnnouncementForm({ options }: { options: PostingOptions }) {
 
     setPending(true);
     try {
-      const { data, error } = await api.POST('/announcements', { body: parsed.data });
+      // The schema parsed above is the one for this mode, so the body has the matching shape.
+      const { data, error } = existing
+        ? await api.PATCH('/announcements/{id}', {
+            params: { path: { id: existing.id } },
+            body: parsed.data as UpdateAnnouncementInput,
+          })
+        : await api.POST('/announcements', { body: parsed.data as CreateAnnouncementInput });
       if (data) {
         router.push(`/announcements/${data.data.id}`);
+        router.refresh();
         return;
       }
       const fields = apiFieldErrors(error) as Errors;
@@ -99,6 +143,7 @@ export function NewAnnouncementForm({ options }: { options: PostingOptions }) {
           <Input
             id="announcement-title"
             name="title"
+            defaultValue={existing?.title}
             autoComplete="off"
             maxLength={120}
             required
@@ -113,6 +158,7 @@ export function NewAnnouncementForm({ options }: { options: PostingOptions }) {
           <Textarea
             id="announcement-body"
             name="body"
+            defaultValue={existing?.body}
             rows={8}
             required
             onChange={(event) => setBodyLength(event.target.value.length)}
@@ -223,6 +269,7 @@ export function NewAnnouncementForm({ options }: { options: PostingOptions }) {
             id="announcement-expires"
             name="expiresAt"
             type="datetime-local"
+            defaultValue={existing?.expiresAt ? toDateTimeInput(existing.expiresAt) : undefined}
             {...aria('expiresAt')}
             data-testid="announcement-expires"
           />
@@ -236,11 +283,14 @@ export function NewAnnouncementForm({ options }: { options: PostingOptions }) {
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Link href="/announcements" className={buttonVariants({ variant: 'outline' })}>
+          <Link
+            href={existing ? `/announcements/${existing.id}` : '/announcements'}
+            className={buttonVariants({ variant: 'outline' })}
+          >
             {t.cancel}
           </Link>
           <Button type="submit" disabled={pending} data-testid="announcement-submit">
-            {pending ? t.publishing : t.publish}
+            {pending ? (existing ? t.saving : t.publishing) : existing ? t.save : t.publish}
           </Button>
         </div>
       </FieldGroup>
