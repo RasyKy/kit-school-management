@@ -104,7 +104,7 @@ See "Typography" below for the font, sizes and reading rules.
 - The menu is built from each module's `nav.ts` (`NavItem`: `href`, `label`, `permission`) and filtered by `me.permissions` from `GET /api/v1/me`. Hiding is cosmetic; the server always checks.
 - Phone: a white top bar with the menu button and the logo row; the button opens a `Sheet` with the same menu. From `lg`: a fixed white sidebar (`w-64`, `border-r`) styled with the `sidebar*` tokens: logo row, menu, account row pinned to the bottom.
 - Logo row: the logo and "KIT School System" on one line (`BrandMark`). No tagline, no second colour.
-- Menu items: an icon (lucide, `src/components/layout/nav-icons.ts`) plus a short noun label, `h-10`. Admin pages sit under an "Administration" heading. Add an icon for every new page; labels stay short ("Timetable", not "My timetable").
+- Menu items: an icon (lucide, `src/components/layout/nav-icons.ts`) plus a short noun label, `h-10`. Admin pages sit under an "Administration" heading. Add an icon for every new page; every label is **one word** ("Timetable", "Results", "Forms", not "My timetable" or "Feedback results"); the heading it sits under supplies the context.
 - Account row: avatar initials, name and role; clicking it opens a menu with "Change password" and "Sign out".
 - Every link is a real `<a>` (Next `Link`), reachable by Tab, with a visible focus ring and `aria-current="page"` on the active one.
 - Add a "Skip to content" link as the first focusable element; the `main` element carries the matching id.

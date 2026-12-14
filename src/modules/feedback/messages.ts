@@ -2,9 +2,9 @@
 export const messages = {
   nav: {
     giveFeedback: 'Feedback',
-    myResults: 'Feedback results',
-    manageForms: 'Feedback forms',
-    reports: 'Feedback reports',
+    myResults: 'Results',
+    manageForms: 'Forms',
+    reports: 'Reports',
   },
   submit: {
     formNotFound: 'Feedback form not found.',

@@ -2,7 +2,7 @@
 export const messages = {
   nav: {
     myTimetable: 'Timetable',
-    roomTimetables: 'Room schedules',
+    roomTimetables: 'Rooms',
     terms: 'Terms',
     cohorts: 'Cohorts',
     rooms: 'Rooms',

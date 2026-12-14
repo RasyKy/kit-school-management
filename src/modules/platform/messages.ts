@@ -3,7 +3,7 @@
 export const messages = {
   nav: {
     users: 'Users',
-    timetableImport: 'Timetable import',
+    timetableImport: 'Import',
   },
   brand: {
     school: 'Kirirom Institute of Technology',
