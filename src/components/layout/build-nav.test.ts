@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { activeHref } from './active-href';
+import { buildNav } from './build-nav';
+
+const hrefs = (role: Parameters<typeof buildNav>[0]) => buildNav(role).map((l) => l.href);
+
+describe('buildNav (PRT-10)', () => {
+  it('PRT-10 a student sees their own pages and no admin page', () => {
+    const links = hrefs('STUDENT');
+    expect(links).toEqual(expect.arrayContaining(['/dashboard', '/announcements', '/schedule']));
+    expect(links).toContain('/feedback');
+    expect(links.filter((href) => href.startsWith('/admin'))).toEqual([]);
+  });
+
+  it('PRT-10 an admin sees the admin pages from every module', () => {
+    const links = hrefs('ADMIN');
+    expect(links).toEqual(
+      expect.arrayContaining([
+        '/admin/users',
+        '/admin/timetable-import',
+        '/admin/terms',
+        '/admin/feedback',
+      ]),
+    );
+  });
+
+  it('PRT-10 a teacher sees no user or term administration', () => {
+    const links = hrefs('TEACHER');
+    expect(links).not.toContain('/admin/users');
+    expect(links).not.toContain('/admin/terms');
+    expect(links).toContain('/dashboard');
+  });
+
+  it('PRT-10 everyday pages come before admin pages and no link repeats', () => {
+    const links = hrefs('ADMIN');
+    expect(new Set(links).size).toBe(links.length);
+    expect(links.indexOf('/dashboard')).toBeLessThan(links.indexOf('/admin/users'));
+  });
+
+  it('PRT-10 hides an entry the role has no permission for', () => {
+    const only = [
+      { href: '/a', label: 'A', permission: 'users.manage' as const },
+      { href: '/b', label: 'B', permission: 'announcements.read' as const },
+    ];
+    expect(buildNav('STUDENT', only)).toEqual([{ href: '/b', label: 'B' }]);
+  });
+});
+
+describe('activeHref (NFR-10)', () => {
+  const links = [
+    { href: '/admin/feedback', label: 'Manage forms' },
+    { href: '/admin/feedback/reports', label: 'Reports' },
+    { href: '/schedule', label: 'My timetable' },
+  ];
+
+  it('NFR-10 marks the exact page', () => {
+    expect(activeHref('/schedule', links)).toBe('/schedule');
+  });
+
+  it('NFR-10 marks the longest matching parent, so only one link is current', () => {
+    expect(activeHref('/admin/feedback/reports', links)).toBe('/admin/feedback/reports');
+    expect(activeHref('/admin/feedback/reports/7', links)).toBe('/admin/feedback/reports');
+    expect(activeHref('/admin/feedback/forms/3', links)).toBe('/admin/feedback');
+  });
+
+  it('NFR-10 does not match a different page that only starts with the same letters', () => {
+    expect(activeHref('/schedule-old', links)).toBeNull();
+    expect(activeHref('/dashboard', links)).toBeNull();
+  });
+});

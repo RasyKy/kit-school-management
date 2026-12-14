@@ -33,13 +33,19 @@ const MODULE_FOLDERS = {
     'src/modules/portal/**',
     'src/app/(portal)/{dashboard,announcements}/**',
     'src/app/api/v1/{announcements,dashboard}/**',
+    'src/components/{layout,timetable-grid}/**',
   ],
 };
 
 const internalsOf = (names) => ({
   patterns: [
     {
-      group: names.flatMap((name) => [`@/modules/${name}/*`, `!@/modules/${name}/index`]),
+      // nav.ts is allowed on purpose: it holds only the module's menu entries, which the app shell reads (D-01).
+      group: names.flatMap((name) => [
+        `@/modules/${name}/*`,
+        `!@/modules/${name}/index`,
+        `!@/modules/${name}/nav`,
+      ]),
       message:
         'Import another module only through its index.ts (for example "@/modules/feedback"). See CLAUDE.md "Folder layout and ownership".',
     },
