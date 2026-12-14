@@ -122,14 +122,14 @@ If ahead (P1): AI-03 off switch, PRT-11 audit log (fill in `audit.ts`).
 | \# | Ticket | Req IDs | Week | Effort | Needs | Done when |
 |---|---|---|---|---|---|---|
 | B-01 | Conflict engine as pure functions: room, teacher, cohort, shared student overlap; capacity warning | SCH-05, SCH-06, NFR-08 | 1 | M | none (no database) | Unit test per conflict type, including back-to-back classes (10:00 end, 10:00 start) not clashing; one check under 300 ms |
-| B-02 | Terms API and admin page; real `getCurrentTerm()` | SCH-01 | 2 | S | A-02 (stub) | A second current term is rejected |
-| B-03 | Cohorts and rooms API and pages | SCH-02, SCH-03 | 2 | M | A-02 (stub) | A room with sessions is deactivated, not deleted |
-| B-04 | Courses, sections, enrollment (single student and whole cohort) | SCH-03 | 2 to 3 | M | B-03 | Enrolling a cohort adds every member |
-| B-05 | Sessions API and form on the 15-minute grid, `/sessions/check`, 409 on clash | SCH-04, SCH-05, SCH-06 | 3 | M | B-01, B-04 | 409 message names the clashing section, time and room; over-capacity saves with a warning |
-| B-06 | Seed schedule: rooms, courses, sections, sessions via greedy slot finder | NFR-01 | 3 | M | A-03, B-01 | Zero conflicts, one deliberate capacity warning, demo student and teacher have classes every weekday |
-| B-07 | Real functions in `schedule/index.ts`: `getTodaySessions`, `getUserSectionIds`, `countOpenConflicts`, plus `checkSessionConflicts` and `createSession` for A's timetable import | PRT-04, SCH-12 | 3 | S | B-04, B-05 | D's dashboard shows real classes; A-10 can save sessions without touching schedule internals |
-| B-08 | Student, teacher and room week timetables using D's grid | SCH-07, SCH-08, SCH-09 | 4 | M | D-02 | Mon to Sat, 07:00 to 21:00, with code, title, room, teacher |
-| B-09 | Conflict report page | SCH-10 | 4 | S | B-01 | Empty list shows "No conflicts" |
+| B-02 | Terms API and admin page; real `getCurrentTerm()` | SCH-01 | 1 | S | A-02 (stub) | A second current term is rejected |
+| B-03 | Cohorts and rooms API and pages | SCH-02, SCH-03 | 1 | M | A-02 (stub) | A room with sessions is deactivated, not deleted |
+| B-04 | Courses, sections, enrollment (single student and whole cohort) | SCH-03 | 2 | M | B-03 | Enrolling a cohort adds every member |
+| B-05 | Sessions API and form on the 15-minute grid, `/sessions/check`, 409 on clash | SCH-04, SCH-05, SCH-06 | 2 | M | B-01, B-04 | 409 message names the clashing section, time and room; over-capacity saves with a warning |
+| B-06 | Seed schedule: rooms, courses, sections, sessions via greedy slot finder | NFR-01 | 2 | M | A-03, B-01 | Zero conflicts, one deliberate capacity warning, demo student and teacher have classes every weekday |
+| B-07 | Real functions in `schedule/index.ts`: `getTodaySessions`, `getUserSectionIds`, `countOpenConflicts`, plus `checkSessionConflicts` and `createSession` for A's timetable import | PRT-04, SCH-12 | 2 | S | B-04, B-05 | D's dashboard shows real classes; A-10 can save sessions without touching schedule internals |
+| B-08 | Student, teacher and room week timetables using D's grid | SCH-07, SCH-08, SCH-09 | 3 | M | D-02 | Mon to Sat, 07:00 to 21:00, with code, title, room, teacher |
+| B-09 | Conflict report page | SCH-10 | 3 | S | B-01 | Empty list shows "No conflicts" |
 
 If ahead (P1): SCH-11 export (.ics, print), SCH-09 free-room search.
 
@@ -139,14 +139,14 @@ If ahead (P1): SCH-11 export (.ics, print), SCH-09 free-room search.
 |---|---|---|---|---|---|---|
 | C-01 | Submit service: receipt and response in one transaction, no link between them, 409 on second submit | FBK-04, FBK-05, NFR-02 | 1 | M | Day 0 factories | Schema test proves FeedbackResponse and FeedbackAnswer have no user, session, IP or time-of-day column |
 | C-02 | Open forms for one section or a whole term; list and edit forms (admin) | FBK-02 | 2 | M | A-02 (stub), B-02 (stub) | One action opens every section of a term |
-| C-03 | Seed feedback: template, forms, responses per `seed-plan.md` | FBK-01, NFR-01 | 2 to 3 | M | A-03, B-06 | Teacher demo has a 7-response and a 3-response form; seed passes the C-01 test |
-| C-04 | Student pending list and submit page | FBK-03, FBK-06 | 3 | M | C-01 | Not enrolled or outside the window returns 403; a form takes under 3 minutes |
-| C-05 | Real `getPendingForms`, `getTeacherFeedbackStatus`, `countOpenForms` in `feedback/index.ts` | PRT-04 | 3 | S | C-04 | D's dashboard shows real forms |
-| C-06 | Results aggregation: counts, averages, distribution, text in random order, threshold 5 | FBK-07 | 3 to 4 | M | C-01 | Below threshold shows "Not enough responses yet (3 of 5)"; another teacher's section returns 403 |
-| C-07 | Teacher feedback pages and toggle test with both settings | FBK-07, FBK-08 | 4 | M | C-06, A-02 | API test passes with the toggle true and false; menu item disappears when false |
-| C-08 | Staff section report and term overview, sortable, filter by teacher and course | FBK-09 | 5 | M | C-06 | Admin opens any section in the same view as teachers |
-| C-09 | Hardening: security headers, CSRF check, structured logger with no personal data or feedback text, health check, backup and restore script (moved from A) | NFR-04, NFR-14, NFR-16 | 5 | M | none | no high findings from `npm audit --omit=dev`; restore tested once; logs never contain feedback text |
-| C-10 | Load seed size and load script (moved from A) | NFR-07 | 6 | S | B-06 | p95 API under 500 ms with `SEED_SIZE=load` |
+| C-03 | Seed feedback: template, forms, responses per `seed-plan.md` | FBK-01, NFR-01 | 2 | M | A-03, B-06 | Teacher demo has a 7-response and a 3-response form; seed passes the C-01 test |
+| C-04 | Student pending list and submit page | FBK-03, FBK-06 | 1 | M | C-01 | Not enrolled or outside the window returns 403; a form takes under 3 minutes |
+| C-05 | Real `getPendingForms`, `getTeacherFeedbackStatus`, `countOpenForms` in `feedback/index.ts` | PRT-04 | 1 | S | C-04 | D's dashboard shows real forms |
+| C-06 | Results aggregation: counts, averages, distribution, text in random order, threshold 5 | FBK-07 | 2 | M | C-01 | Below threshold shows "Not enough responses yet (3 of 5)"; another teacher's section returns 403 |
+| C-07 | Teacher feedback pages and toggle test with both settings | FBK-07, FBK-08 | 2 | M | C-06, A-02 | API test passes with the toggle true and false; menu item disappears when false |
+| C-08 | Staff section report and term overview, sortable, filter by teacher and course | FBK-09 | 3 | M | C-06 | Admin opens any section in the same view as teachers |
+| C-09 | Hardening: security headers, CSRF check, structured logger with no personal data or feedback text, health check, backup and restore script (moved from A) | NFR-04, NFR-14, NFR-16 | 3 | M | none | no high findings from `npm audit --omit=dev`; restore tested once; logs never contain feedback text |
+| C-10 | Load seed size and load script (moved from A) | NFR-07 | 3 | S | B-06 | p95 API under 500 ms with `SEED_SIZE=load` |
 
 If ahead (P1, in this order): AI-01 + AI-03 feedback summary (needs contract v1.2), FBK-12 reminder banner, FBK-11 export, FBK-10 trend, FBK-01 template editing.
 
@@ -155,16 +155,16 @@ If ahead (P1, in this order): AI-01 + AI-03 feedback summary (needs contract v1.
 | \# | Ticket | Req IDs | Week | Effort | Needs | Done when |
 |---|---|---|---|---|---|---|
 | D-01 | App shell: navigation built from each module's `nav.ts`, menu filtered by `me.permissions`, mobile drawer | PRT-10, NFR-10 | 1 | M | A-05 (start on shadcn defaults) | Usable at 375 px and by keyboard |
-| D-02 | Timetable grid component, data in by props, demo page with fixtures | SCH-07 to SCH-09 (UI) | 1 to 2 | M | none | Mon to Sat, 07:00 to 21:00, 15-minute rows; one day at a time on a phone; merged by Dec 22 |
-| D-03 | Announcements API: audience rules, filtered list, pinned first, expired hidden | PRT-06, PRT-07 | 2 | M | A-02 (stub) | A teacher can target only own sections (reads `Section.teacherId`) |
-| D-04 | Seed portal: 8 announcements per `seed-plan.md` | NFR-01 | 2 | S | A-03 | Every audience type appears once or more |
-| D-05 | Announcement pages: list, detail, post form with Markdown | PRT-06, PRT-07 | 2 to 3 | M | D-03 | Title 1 to 120 chars, body up to 5,000 |
-| D-06 | Edit and delete own announcements | PRT-08 | 3 | S | D-03 | Non-author, non-admin gets 403 |
-| D-07 | `GET /dashboard` and the three role dashboards, built only from module `index.ts` functions | PRT-04 | 3 to 4 | M | Day-0 stubs; B-07 and C-05 by Jan 2 | Each role shows the SRS items with seed data |
-| D-08 | Admin setup checklist | PRT-12 | 4 | S | D-07 | Ticks from live counts; hidden when all 5 are done |
-| D-09 | Playwright E2E: one happy path per P0 page using demo accounts, run in CI | NFR-15 | 4 to 5 | L | pages merging | Green in CI on `main` |
-| D-10 | Responsive, accessibility and strings pass on every P0 page | PRT-10, NFR-10, NFR-11 | 5 | M | all P0 pages | Lighthouse accessibility 90 or more; no horizontal scroll at 375 px |
-| D-11 | Usability test with 3 to 5 classmates; `docs/USER_GUIDE.md` | NFR-09 | 6 | M | all | New student finds today's classes in under 10 seconds |
+| D-02 | Timetable grid component, data in by props, demo page with fixtures | SCH-07 to SCH-09 (UI) | 1 | M | none | Mon to Sat, 07:00 to 21:00, 15-minute rows; one day at a time on a phone; merged by Dec 22 |
+| D-03 | Announcements API: audience rules, filtered list, pinned first, expired hidden | PRT-06, PRT-07 | 1 | M | A-02 (stub) | A teacher can target only own sections (reads `Section.teacherId`) |
+| D-04 | Seed portal: 8 announcements per `seed-plan.md` | NFR-01 | 1 | S | A-03 | Every audience type appears once or more |
+| D-05 | Announcement pages: list, detail, post form with Markdown | PRT-06, PRT-07 | 2 | M | D-03 | Title 1 to 120 chars, body up to 5,000 |
+| D-06 | Edit and delete own announcements | PRT-08 | 2 | S | D-03 | Non-author, non-admin gets 403 |
+| D-07 | `GET /dashboard` and the three role dashboards, built only from module `index.ts` functions | PRT-04 | 2 | M | Day-0 stubs; B-07 and C-05 by Dec 24 | Each role shows the SRS items with seed data |
+| D-08 | Admin setup checklist | PRT-12 | 3 | S | D-07 | Ticks from live counts; hidden when all 5 are done |
+| D-09 | Playwright E2E: one happy path per P0 page using demo accounts, run in CI | NFR-15 | 3 | L | pages merging | Green in CI on `main` |
+| D-10 | Responsive, accessibility and strings pass on every P0 page | PRT-10, NFR-10, NFR-11 | 3 | M | all P0 pages | Lighthouse accessibility 90 or more; no horizontal scroll at 375 px |
+| D-11 | Usability test with 3 to 5 classmates; `docs/USER_GUIDE.md` | NFR-09 | 3 | M | all | New student finds today's classes in under 10 seconds |
 
 If ahead (P1): PRT-09 profile page; help C with the FBK-12 banner (it sits in D's shell).
 
@@ -192,23 +192,15 @@ B is still on the critical path: C's seed data, D's dashboard and A's timetable 
 
 ## Week-by-week plan
 
-The design gate falls on Tue Dec 22 and the feature gate on Tue Jan 12; the holiday weeks between them carry the smaller tickets.
+The whole project is planned to finish in three weeks (changed by the lead on 14 Dec 2026; the old six-week plan is gone). Week 1 ends Fri 18 Dec, week 2 ends Thu 24 Dec, week 3 ends Tue 29 Dec. Tickets are grouped by what they wait for, so B's engine and terms come first and the pages that read them come later.
 
-_(Chart "6-week plan - 4 lanes, 2 gates" lives in the online doc.)_
+Each week ends with these checks at the integration call:
 
-Each week ends with these checks at the Friday integration call (week 2 and 5 checks are the SRS gates):
+1.  **Week 1 (Dec 18):** every laptop runs the app and logs in with seed accounts; conflict engine, terms, cohorts and rooms merged; app shell, timetable grid and announcements API merged; student feedback page and the feedback status functions merged.
 
-1.  **Week 1 (Dec 15):** all four laptops run the app and log in with seed accounts; conflict engine and submit service merged with tests; app shell visible.
+2.  **Week 2 (Dec 24):** courses, sections and enrolment work; sessions save with 409 on clashes; the schedule seed and the timetable import are live (B-07 replaces the stubs); feedback seed, results and teacher pages work; announcement pages and the dashboards run on real data.
 
-2.  **Week 2 (Dec 22), design gate:** SRS approved by the team; contract v1.1 merged; import library and timetable grid merged; terms, rooms, courses and announcement screens work.
-
-3.  **Week 3 (Dec 29):** sessions save with 409 on clashes; students submit feedback; announcements complete; full seed for schedule.
-
-4.  **Week 4 (Jan 5):** timetables and conflict page live; feedback results respect the threshold; dashboards run on real data; user admin done.
-
-5.  **Week 5 (Jan 12), feature gate:** all 30 P0 requirements pass with tests; E2E suite green in CI; both Excel imports work.
-
-6.  **Week 6 (Jan 19):** usability test done; clean-machine deploy passes; README, user guide and handover notes complete; demo rehearsed twice.
+3.  **Week 3 (Dec 29):** timetable and conflict pages live; section report; security headers, CSRF check, backup script and load test done; admin setup checklist; E2E suite green in CI; responsive and accessibility pass; usability test and user guide done; clean-machine deploy re-checked; demo rehearsed.
 
 ## Integration points and merge order
 
