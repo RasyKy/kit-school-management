@@ -457,7 +457,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a course
+         * @description Refused with 409 CONFLICT while the course still has sections (delete or move them first).
+         */
+        delete: operations["deleteCourse"];
         options?: never;
         head?: never;
         /** Edit a course */
@@ -1312,6 +1316,13 @@ export interface components {
         };
         CapacityWarning: {
             sessionId: string;
+            section: string;
+            room: string;
+            roomCapacity: number;
+            enrolledCount: number;
+        };
+        /** @description A room-too-small warning from the dry-run check; there is no session id yet. */
+        CapacityCheckWarning: {
             section: string;
             room: string;
             roomCapacity: number;
@@ -2406,6 +2417,29 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    deleteCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     updateCourse: {
         parameters: {
             query?: never;
@@ -2676,7 +2710,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             conflicts: components["schemas"]["Conflict"][];
-                            warnings: components["schemas"]["CapacityWarning"][];
+                            warnings: components["schemas"]["CapacityCheckWarning"][];
                         };
                     };
                 };
