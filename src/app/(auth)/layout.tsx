@@ -29,14 +29,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             className="rounded-full bg-card ring-2 ring-gold/70"
           />
           <div>
-            <p className="font-heading text-2xl font-semibold">{t.product}</p>
-            <p className="text-xs tracking-widest text-gold uppercase">{t.school}</p>
+            <p className="text-2xl font-semibold">{t.product}</p>
+            <p className="text-sm text-gold">{t.school}</p>
           </div>
         </div>
         <div className="max-w-md space-y-6">
-          <p className="font-heading text-4xl leading-tight font-semibold tracking-tight">
-            {t.headline}
-          </p>
+          <p className="text-4xl leading-tight font-semibold tracking-tight">{t.headline}</p>
           <div className="h-0.5 w-20 rounded-full kit-rule" aria-hidden="true" />
           <ul className="space-y-3 text-brand-muted-foreground">
             {t.points.map((point) => (
@@ -64,8 +62,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
               className="rounded-full ring-2 ring-gold/70"
             />
             <div>
-              <p className="font-heading text-xl font-semibold">{t.product}</p>
-              <p className="text-xs tracking-widest text-muted-foreground uppercase">{t.school}</p>
+              <p className="text-xl font-semibold">{t.product}</p>
+              <p className="text-sm text-muted-foreground">{t.school}</p>
             </div>
           </div>
           {children}

@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { Fraunces, Geist } from 'next/font/google';
+import { Atkinson_Hyperlegible_Next } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
-// Display face for page titles, greetings and big numbers (`font-heading`). A warm serif with an
-// academic feel, next to Geist for everything else. Loaded by next/font: no package, self-hosted.
-const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-display' });
+// One typeface for everything: Atkinson Hyperlegible Next, made by the Braille Institute so that
+// look-alike characters stay distinct (I l 1, O 0, b d). That matters here: student IDs (KIT26001),
+// room codes (B201) and times are read all day. Variable weight 200-800, self-hosted by next/font.
+// Rules and reasons: docs/design/DESIGN.md "Typography".
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
   // Pages set `title` and get "Rooms | KIT School System".
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={cn('font-sans', geist.variable, fraunces.variable)}>
+    <html lang="en" className={cn('font-sans antialiased', atkinson.variable)}>
       <body>
         {children}
         {/* Toasts for non-blocking feedback ("Room saved"). Light only until a theme provider exists. */}

@@ -27,15 +27,13 @@ export function BrandMark({
       <div className="min-w-0 leading-tight">
         <p
           className={cn(
-            'font-heading font-semibold tracking-tight',
+            'font-semibold tracking-tight',
             size === 'lg' ? 'text-2xl' : size === 'md' ? 'text-lg' : 'text-base',
           )}
         >
           {t.brandShort}
         </p>
-        {size !== 'sm' ? (
-          <p className="text-xs tracking-wide text-gold uppercase">{t.brandTagline}</p>
-        ) : null}
+        {size !== 'sm' ? <p className="text-xs text-gold">{t.brandTagline}</p> : null}
       </div>
     </div>
   );

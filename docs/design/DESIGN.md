@@ -44,10 +44,40 @@ Tints: write `bg-success/10 text-success`. The 10% tint is contrast-tested for `
 
 **Changing a colour.** Edit `globals.css` and run `npm test`. `tests/design-contrast.test.ts` checks every text pair at 4.5:1 and every focus ring and input border at 3:1, in both themes, including the hover and tint states buttons and badges use. If it fails, the colour does not ship. Only A changes tokens.
 
-### Type, space, shape
+### Typography
 
-- Fonts (loaded in the root layout with `next/font`, no package): Geist for text, Fraunces (`font-heading`) for page titles, card titles, greetings and big numbers. Do not add more fonts.
-- Scale: page title `font-heading text-3xl font-semibold tracking-tight` with a `kit-rule` under it (`PageHeader` does both; one `h1` per page); section title `text-lg font-semibold` (`h2`); body `text-base`; tables, helper text and buttons `text-sm`; captions `text-xs`. Do not skip heading levels.
+One typeface, a slightly larger scale than Tailwind's defaults, and generous line height. People read this app on phones between classes, often in a hurry, and many read English as a second language, so legibility comes first.
+
+**Font.** Atkinson Hyperlegible Next for everything (headings, text, numbers), loaded once in `src/app/layout.tsx` with `next/font` (self-hosted, no package). It was designed by the Braille Institute so that look-alike characters stay distinct: `I l 1`, `O 0` (the zero is slashed), `b d`. That fits what people read here all day: student IDs (`KIT26001`), room codes (`B201`), times and dates. Do not add a second font. `font-heading` is the same face; use weight and size for hierarchy, not a different family. When Khmer is added, put Noto Sans Khmer after it in the font stack (both are on Google Fonts and load the same way).
+
+**Scale** (set in `globals.css`, `@theme`; Tailwind classes keep their names):
+
+| Class | Size | Line height | Use |
+| --- | --- | --- | --- |
+| `text-xs` | 13 px | 1.5 | Captions, dates under a title, badges. Never a sentence longer than one line. |
+| `text-sm` | 15 px | 1.55 | Buttons, inputs, tables, helper text, list items |
+| `text-base` | 16 px | 1.65 | Body text, announcement text, descriptions |
+| `text-lg` | 18 px | 1.5 | Small section titles |
+| `text-xl` | 20 px | 1.4 | Card and panel titles (`h2`) |
+| `text-3xl` | 30 px | 1.2 | Page title (`h1`, `PageHeader`), with a `kit-rule` under it |
+| `text-4xl` | 36 px | 1.15 | Greeting on the dashboard, big numbers |
+
+**Rules.**
+
+1. **Nothing smaller than 13 px.** Tailwind's default 12 px is gone. Do not use arbitrary sizes.
+2. **Line height 1.5 or more for anything read as sentences.** The scale already does this; do not add `leading-tight` or `leading-none` to paragraphs (headings and single numbers may).
+3. **Lines of about 65 characters for reading text.** Put `max-w-prose` on paragraphs, announcement bodies and page descriptions. Comfortable reading is 50 to 75 characters per line; full-width text on a laptop is well over 100.
+4. **Sentence case, never ALL CAPS** for labels, dates or names. Capitals read slower and lose word shape; letter spacing (`tracking-wide`, `tracking-widest`) is not used on small text.
+5. **Weights:** 400 for text, 500 (`font-medium`) for labels and item titles, 600 (`font-semibold`) for headings and big numbers. Avoid 300 or lighter: thin strokes disappear on cheap screens.
+6. **Muted text is for secondary information only** (dates, hints). It is never the only place an important fact appears, and it is never smaller than 13 px.
+7. **Numbers:** `tabular-nums` only where numbers sit in a column and must line up (tables, timetable). Elsewhere the proportional figures read better.
+8. **Wrapping:** headings use `text-wrap: balance` and paragraphs `text-wrap: pretty` (set globally in `globals.css`), so there are no single orphan words.
+
+Why: WCAG 2.2 SC 1.4.12 (line height 1.5, paragraph spacing 2x) and technique C21 (1.5 to 2 helps people with cognitive disabilities track lines); line-length research summarised by Baymard Institute (50 to 75 characters) and Nanavati and Bias (about 70 or fewer); all-caps reading-speed findings summarised by NN/g ("Glanceable fonts") and Stanford UIT; Braille Institute's Atkinson Hyperlegible.
+
+### Space and shape
+
+See "Typography" below for the font, sizes and reading rules.
 - Spacing is Tailwind's 4 px scale. Gaps inside a form or card: `gap-4`. Between page sections: `space-y-6`. Page padding: `p-4`, `sm:p-6`.
 - Shape: `rounded-xl` for cards and panels (radius 0.75rem); components bring their own radius. Shadows: `shadow-sm`, and `shadow-lg` only on the welcome band.
 - Motion: panels may fade in on load with `animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-500 motion-reduce:animate-none` and `delay-100` to `delay-300` (see `dashboard-views.tsx`). Always include `motion-reduce:animate-none`. Nothing else moves.

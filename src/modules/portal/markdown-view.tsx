@@ -31,7 +31,7 @@ function drawInline(parts: Inline[]): ReactNode[] {
 
 export function Markdown({ source }: { source: string }) {
   return (
-    <div className="space-y-3 break-words" data-testid="markdown">
+    <div className="max-w-prose space-y-4 break-words" data-testid="markdown">
       {parseMarkdown(source).map((block, index) => {
         if (block.type === 'list') {
           const List = block.ordered ? 'ol' : 'ul';
