@@ -2,6 +2,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   BuildingIcon,
+  CalendarDaysIcon,
+  ChartColumnIcon,
+  LayoutGridIcon,
+  MegaphoneIcon,
+  MessageSquareTextIcon,
+  ZapIcon,
   ChevronRightIcon,
   ClipboardListIcon,
   ClockIcon,
@@ -26,8 +32,8 @@ import type { DashboardDto } from '@/modules/portal/service';
 
 // The three role dashboards (D-07, PRT-04). Server components: plain lists and numbers, no client
 // code. Layout rules (docs/design/DESIGN.md "Dashboard"): read top to bottom, most urgent first;
-// one welcome band, then full-width "today", then two equal columns; every section is the same
-// card with the title on the left and its "View ..." link on the right.
+// one welcome band, then full-width "today", then two equal columns. Section headings sit on the
+// page (title left, "View ..." link right); only the content is boxed.
 
 const t = messages.dashboard;
 
@@ -83,9 +89,14 @@ export function WelcomeBand({
 // Building blocks
 // ---------------------------------------------------------------------------------------------
 
-/** Every dashboard section: same card, same header row (title and count left, link right). */
+/**
+ * Every dashboard section: a quiet heading row on the page (icon, title, count; one "View ..." link
+ * on the right) and the content below it. Only the content gets a box, never the heading, so
+ * there is no box inside a box.
+ */
 function Section({
   title,
+  icon: Icon,
   count,
   action,
   testId,
@@ -94,6 +105,7 @@ function Section({
   children,
 }: {
   title: string;
+  icon: LucideIcon;
   count?: number;
   action?: { href: string; label: string };
   testId: string;
@@ -103,21 +115,19 @@ function Section({
 }) {
   const headingId = `${testId}-heading`;
   return (
-    <Card
-      className={cn('h-full gap-0 py-0', reveal(step), className)}
+    <section
+      className={cn('flex flex-col gap-3', reveal(step), className)}
       data-testid={testId}
-      role="region"
       aria-labelledby={headingId}
     >
-      <div className="flex min-h-14 items-center justify-between gap-3 border-b px-5 py-3">
-        <div className="flex items-center gap-2">
-          <h2 id={headingId} className="text-base font-semibold">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <Icon className="size-4" aria-hidden="true" />
+          <h2 id={headingId} className="text-sm font-medium">
             {title}
           </h2>
           {count !== undefined && count > 0 ? (
-            <span className="rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
-              {count}
-            </span>
+            <span className="text-sm text-muted-foreground">· {count}</span>
           ) : null}
         </div>
         {action ? (
@@ -133,12 +143,17 @@ function Section({
           </Link>
         ) : null}
       </div>
-      <div className="flex-1">{children}</div>
-    </Card>
+      {children}
+    </section>
   );
 }
 
-/** Empty state inside a section: no second border, less padding than on a full page. */
+/** The one box around a list of rows. It fits its content; the headings above line up instead. */
+function ListBox({ children }: { children: ReactNode }) {
+  return <div className="overflow-hidden rounded-xl border bg-card">{children}</div>;
+}
+
+/** Empty state inside a box: no second border. */
 function SectionEmpty({ title, description }: { title: string; description?: string }) {
   return <EmptyState title={title} description={description} className="border-none py-8" />;
 }
@@ -155,17 +170,20 @@ function TodayClasses({
       title={t.todayClasses}
       count={classes.length}
       action={{ href: '/schedule', label: t.openTimetable }}
+      icon={CalendarDaysIcon}
       testId="dashboard-today"
       step={1}
     >
       {classes.length === 0 ? (
-        <SectionEmpty title={emptyTitle} description={t.noClassesHint} />
+        <ListBox>
+          <SectionEmpty title={emptyTitle} description={t.noClassesHint} />
+        </ListBox>
       ) : (
-        <ol className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {classes.map((entry) => (
             <li
               key={entry.sessionId}
-              className="space-y-2 rounded-xl border p-4"
+              className="space-y-2 rounded-xl border bg-card p-4 transition-colors hover:border-primary/30"
               data-testid="dashboard-class"
             >
               <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
@@ -203,38 +221,45 @@ function LatestAnnouncements({
     <Section
       title={t.latestAnnouncements}
       action={{ href: '/announcements', label: t.allAnnouncements }}
+      icon={MegaphoneIcon}
       testId="dashboard-announcements"
       step={step}
       className={className}
     >
-      {items.length === 0 ? (
-        <SectionEmpty title={t.noAnnouncements} />
-      ) : (
-        <ul className="divide-y">
-          {items.map((item) => (
-            <li key={item.id} className="space-y-1 px-5 py-4" data-testid="dashboard-announcement">
-              <div className="flex items-start justify-between gap-3">
-                <Link
-                  href={`/announcements/${item.id}`}
-                  className="font-medium underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {item.title}
-                </Link>
-                {item.pinned ? (
-                  <Badge variant="secondary" className="shrink-0">
-                    <PinIcon aria-hidden="true" />
-                    {t.pinned}
-                  </Badge>
-                ) : null}
-              </div>
-              <p className="text-xs text-muted-foreground">{formatDateTime(item.publishedAt)}</p>
-              <p className="line-clamp-2 text-sm text-muted-foreground">
-                {previewText(item.body, 160)}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ListBox>
+        {items.length === 0 ? (
+          <SectionEmpty title={t.noAnnouncements} />
+        ) : (
+          <ul className="divide-y">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="space-y-1 px-5 py-4"
+                data-testid="dashboard-announcement"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <Link
+                    href={`/announcements/${item.id}`}
+                    className="font-medium underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {item.title}
+                  </Link>
+                  {item.pinned ? (
+                    <Badge variant="secondary" className="shrink-0">
+                      <PinIcon aria-hidden="true" />
+                      {t.pinned}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted-foreground">{formatDateTime(item.publishedAt)}</p>
+                <p className="line-clamp-2 text-sm text-muted-foreground">
+                  {previewText(item.body, 160)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListBox>
     </Section>
   );
 }
@@ -245,42 +270,45 @@ function LatestAnnouncements({
 
 export function StudentDashboard({ data }: { data: Student }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <TodayClasses classes={data.todayClasses} emptyTitle={t.noClassesStudent} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-8 lg:grid-cols-2">
         <Section
           title={t.pendingForms}
           count={data.pendingForms.length}
+          icon={MessageSquareTextIcon}
           testId="dashboard-forms"
           step={2}
         >
-          <p className="px-5 pt-4 text-sm text-muted-foreground">{t.pendingFormsHint}</p>
-          {data.pendingForms.length === 0 ? (
-            <SectionEmpty title={t.noPendingForms} />
-          ) : (
-            <ul className="divide-y">
-              {data.pendingForms.map((form) => (
-                <li
-                  key={form.id}
-                  className="flex items-center justify-between gap-4 px-5 py-4"
-                  data-testid="dashboard-form"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium">{form.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {t.closes} {formatDateTime(form.closesAt)}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/feedback/${form.id}`}
-                    className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'shrink-0')}
+          <ListBox>
+            <p className="border-b px-5 py-3 text-sm text-muted-foreground">{t.pendingFormsHint}</p>
+            {data.pendingForms.length === 0 ? (
+              <SectionEmpty title={t.noPendingForms} />
+            ) : (
+              <ul className="divide-y">
+                {data.pendingForms.map((form) => (
+                  <li
+                    key={form.id}
+                    className="flex items-center justify-between gap-4 px-5 py-4"
+                    data-testid="dashboard-form"
                   >
-                    {t.giveFeedback}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <div className="min-w-0">
+                      <p className="font-medium">{form.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t.closes} {formatDateTime(form.closesAt)}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/feedback/${form.id}`}
+                      className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'shrink-0')}
+                    >
+                      {t.giveFeedback}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ListBox>
         </Section>
         <LatestAnnouncements items={data.announcements} step={3} />
       </div>
@@ -290,57 +318,60 @@ export function StudentDashboard({ data }: { data: Student }) {
 
 export function TeacherDashboard({ data }: { data: Teacher }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <TodayClasses classes={data.todayClasses} emptyTitle={t.noClassesTeacher} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-8 lg:grid-cols-2">
         {data.feedbackStatus ? (
           <Section
             title={t.feedbackStatus}
             action={{ href: '/feedback/results', label: t.myResults }}
+            icon={ChartColumnIcon}
             testId="dashboard-feedback"
             step={2}
           >
-            {data.feedbackStatus.length === 0 ? (
-              <SectionEmpty title={t.noFeedbackForms} />
-            ) : (
-              <ul className="divide-y">
-                {data.feedbackStatus.map((form) => {
-                  const replied = form.responseCount ?? 0;
-                  const enrolled = form.enrolledCount ?? 0;
-                  const share = enrolled > 0 ? Math.round((replied / enrolled) * 100) : 0;
-                  return (
-                    <li
-                      key={form.id}
-                      className="space-y-2 px-5 py-4"
-                      data-testid="dashboard-feedback-row"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-medium">{form.section.code}</p>
-                        <Badge variant={form.status === 'open' ? 'secondary' : 'outline'}>
-                          {form.status}
-                        </Badge>
-                      </div>
-                      <div
-                        className="h-1.5 overflow-hidden rounded-full bg-muted"
-                        role="progressbar"
-                        aria-valuemin={0}
-                        aria-valuemax={enrolled}
-                        aria-valuenow={replied}
-                        aria-label={t.responses(replied, enrolled)}
+            <ListBox>
+              {data.feedbackStatus.length === 0 ? (
+                <SectionEmpty title={t.noFeedbackForms} />
+              ) : (
+                <ul className="divide-y">
+                  {data.feedbackStatus.map((form) => {
+                    const replied = form.responseCount ?? 0;
+                    const enrolled = form.enrolledCount ?? 0;
+                    const share = enrolled > 0 ? Math.round((replied / enrolled) * 100) : 0;
+                    return (
+                      <li
+                        key={form.id}
+                        className="space-y-2 px-5 py-4"
+                        data-testid="dashboard-feedback-row"
                       >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-medium">{form.section.code}</p>
+                          <Badge variant={form.status === 'open' ? 'secondary' : 'outline'}>
+                            {form.status}
+                          </Badge>
+                        </div>
                         <div
-                          className="h-full rounded-full bg-primary"
-                          style={{ width: `${share}%` }}
-                        />
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {t.responses(replied, enrolled)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+                          className="h-1.5 overflow-hidden rounded-full bg-muted"
+                          role="progressbar"
+                          aria-valuemin={0}
+                          aria-valuemax={enrolled}
+                          aria-valuenow={replied}
+                          aria-label={t.responses(replied, enrolled)}
+                        >
+                          <div
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${share}%` }}
+                          />
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {t.responses(replied, enrolled)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </ListBox>
           </Section>
         ) : null}
         <LatestAnnouncements
@@ -414,9 +445,12 @@ export function AdminDashboard({ data }: { data: Admin }) {
   return (
     <div className="space-y-8">
       <section aria-labelledby="dashboard-overview" className={cn('space-y-3', reveal(1))}>
-        <h2 id="dashboard-overview" className="text-base font-semibold">
-          {t.adminOverview}
-        </h2>
+        <div className="flex items-center gap-2 px-1 text-muted-foreground">
+          <LayoutGridIcon className="size-4" aria-hidden="true" />
+          <h2 id="dashboard-overview" className="text-sm font-medium">
+            {t.adminOverview}
+          </h2>
+        </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
           <Stat
             label={t.conflicts}
@@ -459,9 +493,12 @@ export function AdminDashboard({ data }: { data: Admin }) {
         </div>
       </section>
       <section aria-labelledby="dashboard-shortcuts" className={cn('space-y-3', reveal(2))}>
-        <h2 id="dashboard-shortcuts" className="text-base font-semibold">
-          {t.shortcuts}
-        </h2>
+        <div className="flex items-center gap-2 px-1 text-muted-foreground">
+          <ZapIcon className="size-4" aria-hidden="true" />
+          <h2 id="dashboard-shortcuts" className="text-sm font-medium">
+            {t.shortcuts}
+          </h2>
+        </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Shortcut href="/admin/users" label={t.manageUsers} icon={UsersIcon} />
           <Shortcut href="/admin/conflicts" label={t.conflictsAction} icon={TriangleAlertIcon} />
