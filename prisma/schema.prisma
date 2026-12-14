@@ -73,6 +73,7 @@ model User {
   sectionsTaught       Section[]            @relation("SectionTeacher")
   enrollments          Enrollment[]
   announcements        Announcement[]
+  announcementReads    AnnouncementRead[]
   feedbackSubmissions  FeedbackSubmission[]
   feedbackFormsCreated FeedbackForm[]       @relation("FormCreator")
   auditEntries         AuditLog[]
@@ -277,13 +278,28 @@ model Announcement {
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 
-  author  User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  cohort  Cohort?  @relation(fields: [cohortId], references: [id], onDelete: Cascade)
-  section Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  author  User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  cohort  Cohort?            @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  section Section?           @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  reads   AnnouncementRead[]
 
   @@index([audience, publishedAt])
   @@index([cohortId])
   @@index([sectionId])
+}
+
+/// PRT-13. One row = this user opened this announcement. No row means unread. The author's own
+/// announcements count as read in code, so they get no row. Editing does not remove rows.
+model AnnouncementRead {
+  announcementId String
+  userId         String
+  readAt         DateTime @default(now())
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, userId])
+  @@index([userId])
 }
 
 /// PRT-11. Never store feedback content, passwords or request bodies here.

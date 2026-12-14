@@ -61,9 +61,10 @@ const op = (operationId: string) => {
 };
 
 describe('openapi.yaml contract (A-06)', () => {
-  it('A-06 is version 1.1.0 and lists the v1.1 change in its description', () => {
-    expect(text).toMatch(/^ {2}version: 1\.1\.0$/m);
+  it('A-06 is version 1.2.0 and lists the v1.1 and v1.2 changes in its description', () => {
+    expect(text).toMatch(/^ {2}version: 1\.2\.0$/m);
     expect(text).toContain('v1.1 (2026-12-11, ticket A-06');
+    expect(text).toContain('v1.2 (2026-12-14, ticket PRT-13');
   });
 
   it('A-06 finds a realistic number of operations (the parser works)', () => {
@@ -169,5 +170,25 @@ describe('contract v1.1 imports (PRT-05, SCH-12)', () => {
     const row = text.slice(text.indexOf('    ImportRowResult:'), text.indexOf('    ImportResult:'));
     expect(row).toContain('temporaryPassword');
     expect(row).toContain('Never contains passwords');
+  });
+});
+
+describe('contract v1.2 unread announcements (PRT-13)', () => {
+  it('PRT-13 marking an announcement read is a POST that any reader may call', () => {
+    const o = op('markAnnouncementRead');
+    expect(`${o.method} ${o.path}`).toBe('post /announcements/{id}/read');
+    expect(o.body).toMatch(/x-permission: announcements\.read/);
+    expect(o.body).toMatch(/x-requirements: \[PRT-13\]/);
+    expect(o.body).toContain("'204'");
+    expect(o.body).toContain('#/components/responses/NotFound');
+  });
+
+  it('PRT-13 every Announcement carries a read flag', () => {
+    const schema = text.slice(
+      text.indexOf('    Announcement:'),
+      text.indexOf('    AnnouncementCreate:'),
+    );
+    expect(schema).toMatch(/required: \[.*\bread\b.*\]/);
+    expect(schema).toContain('read:');
   });
 });
