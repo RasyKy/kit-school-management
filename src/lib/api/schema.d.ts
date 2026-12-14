@@ -270,6 +270,29 @@ export interface paths {
         patch: operations["updateAnnouncement"];
         trace?: never;
     };
+    "/announcements/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an announcement as read for the caller
+         * @description Called when the caller opens the announcement. Idempotent: marking it again changes nothing, and
+         *     the author's own announcement needs no mark. 404 (not 403) when the caller is not in the audience.
+         */
+        post: operations["markAnnouncementRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terms": {
         parameters: {
             query?: never;
@@ -1110,6 +1133,8 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string | null;
             author: components["schemas"]["Ref"];
+            /** @description True when the caller has opened it (PRT-13). Their own announcements are always read. */
+            read: boolean;
         };
         AnnouncementCreate: {
             title: string;
@@ -2021,6 +2046,27 @@ export interface operations {
             };
             400: components["responses"]["Validation"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markAnnouncementRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked as read */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             404: components["responses"]["NotFound"];
         };
     };
