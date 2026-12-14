@@ -28,6 +28,7 @@ import { formatDateTime } from '@/modules/portal/format';
 import { previewText } from '@/modules/portal/markdown';
 import { messages } from '@/modules/portal/messages';
 import type { DashboardDto } from '@/modules/portal/service';
+import { UnreadDot } from '@/modules/portal/unread-dot';
 
 // The three role dashboards (D-07, PRT-04). Server components: plain lists and numbers, no client
 // code. Layout rules (docs/design/DESIGN.md "Dashboard"): read top to bottom, most urgent first;
@@ -97,7 +98,7 @@ export function WelcomeBand({
 function Section({
   title,
   icon: Icon,
-  count,
+  meta,
   href,
   testId,
   step,
@@ -106,7 +107,8 @@ function Section({
 }: {
   title: string;
   icon: LucideIcon;
-  count?: number;
+  /** Short text after the title, such as "2" or "2 new". */
+  meta?: string;
   /** Where the section's page lives. The title links there; the word matches the sidebar. */
   href?: string;
   testId: string;
@@ -119,7 +121,7 @@ function Section({
     <>
       <Icon className="size-4" aria-hidden="true" />
       <span id={headingId}>{title}</span>
-      {count !== undefined && count > 0 ? <span aria-hidden="true">· {count}</span> : null}
+      {meta ? <span aria-hidden="true">· {meta}</span> : null}
     </>
   );
   return (
@@ -176,7 +178,7 @@ function TodayClasses({
   return (
     <Section
       title={t.todayClasses}
-      count={classes.length}
+      meta={classes.length > 0 ? String(classes.length) : undefined}
       href="/schedule"
       icon={CalendarDaysIcon}
       testId="dashboard-today"
@@ -228,9 +230,11 @@ function LatestAnnouncements({
   step: number;
   className?: string;
 }) {
+  const unread = items.filter((item) => !item.read).length;
   return (
     <Section
       title={t.latestAnnouncements}
+      meta={unread > 0 ? t.newCount(unread) : undefined}
       href="/announcements"
       icon={MegaphoneIcon}
       testId="dashboard-announcements"
@@ -249,12 +253,18 @@ function LatestAnnouncements({
                 data-testid="dashboard-announcement"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <Link
-                    href={`/announcements/${item.id}`}
-                    className="font-medium underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {item.title}
-                  </Link>
+                  <span className="flex items-center gap-2">
+                    {item.read ? null : <UnreadDot />}
+                    <Link
+                      href={`/announcements/${item.id}`}
+                      className={cn(
+                        'underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+                        item.read ? 'font-normal' : 'font-semibold',
+                      )}
+                    >
+                      {item.title}
+                    </Link>
+                  </span>
                   {item.pinned ? (
                     <Badge variant="secondary" className="shrink-0">
                       <PinIcon aria-hidden="true" />
@@ -290,7 +300,7 @@ export function StudentDashboard({ data }: { data: Student }) {
       <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-2">
         <Section
           title={t.pendingForms}
-          count={data.pendingForms.length}
+          meta={data.pendingForms.length > 0 ? String(data.pendingForms.length) : undefined}
           href="/feedback"
           icon={MessageSquareTextIcon}
           testId="dashboard-forms"
