@@ -31,9 +31,9 @@ import type { DashboardDto } from '@/modules/portal/service';
 import { UnreadDot } from '@/modules/portal/unread-dot';
 
 // The three role dashboards (D-07, PRT-04). Server components: plain lists and numbers, no client
-// code. Layout rules (docs/design/DESIGN.md "Dashboard"): read top to bottom, most urgent first;
-// one welcome band, then full-width "today", then two equal columns. Section headings sit on the
-// page (title left, "View ..." link right); only the content is boxed.
+// code. Layout rules (docs/design/DESIGN.md "Dashboard"): one column, read top to bottom: welcome
+// band, today's classes, announcements, feedback. A section heading sits on the page and is the
+// link to the full page; only the content is boxed.
 
 const t = messages.dashboard;
 
@@ -189,7 +189,7 @@ function TodayClasses({
           <SectionEmpty title={emptyTitle} description={t.noClassesHint} />
         </ListBox>
       ) : (
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="grid gap-4 sm:grid-cols-2">
           {classes.map((entry) => (
             <li
               key={entry.sessionId}
@@ -221,15 +221,7 @@ function TodayClasses({
   );
 }
 
-function LatestAnnouncements({
-  items,
-  step,
-  className,
-}: {
-  items: Student['announcements'];
-  step: number;
-  className?: string;
-}) {
+function LatestAnnouncements({ items, step }: { items: Student['announcements']; step: number }) {
   const unread = items.filter((item) => !item.read).length;
   return (
     <Section
@@ -239,7 +231,6 @@ function LatestAnnouncements({
       icon={MegaphoneIcon}
       testId="dashboard-announcements"
       step={step}
-      className={className}
     >
       <ListBox>
         {items.length === 0 ? (
@@ -249,7 +240,7 @@ function LatestAnnouncements({
             {items.map((item) => (
               <li
                 key={item.id}
-                className="space-y-1.5 px-6 py-5"
+                className="relative space-y-1.5 px-6 py-5 transition-colors hover:bg-muted/40 has-[a:focus-visible]:bg-muted/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-inset"
                 data-testid="dashboard-announcement"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -258,7 +249,7 @@ function LatestAnnouncements({
                     <Link
                       href={`/announcements/${item.id}`}
                       className={cn(
-                        'underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+                        'underline-offset-4 outline-none after:absolute after:inset-0 hover:text-primary hover:underline',
                         item.read ? 'font-normal' : 'font-semibold',
                       )}
                     >
@@ -297,47 +288,45 @@ export function StudentDashboard({ data }: { data: Student }) {
         emptyTitle={t.noClassesStudent}
         audience="student"
       />
-      <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-2">
-        <Section
-          title={t.pendingForms}
-          meta={data.pendingForms.length > 0 ? String(data.pendingForms.length) : undefined}
-          href="/feedback"
-          icon={MessageSquareTextIcon}
-          testId="dashboard-forms"
-          step={2}
-        >
-          <ListBox>
-            <p className="border-b px-6 py-4 text-sm text-muted-foreground">{t.pendingFormsHint}</p>
-            {data.pendingForms.length === 0 ? (
-              <SectionEmpty title={t.noPendingForms} />
-            ) : (
-              <ul className="divide-y">
-                {data.pendingForms.map((form) => (
-                  <li
-                    key={form.id}
-                    className="flex items-center justify-between gap-4 px-6 py-5"
-                    data-testid="dashboard-form"
+      <LatestAnnouncements items={data.announcements} step={2} />
+      <Section
+        title={t.pendingForms}
+        meta={data.pendingForms.length > 0 ? String(data.pendingForms.length) : undefined}
+        href="/feedback"
+        icon={MessageSquareTextIcon}
+        testId="dashboard-forms"
+        step={3}
+      >
+        <ListBox>
+          <p className="border-b px-6 py-4 text-sm text-muted-foreground">{t.pendingFormsHint}</p>
+          {data.pendingForms.length === 0 ? (
+            <SectionEmpty title={t.noPendingForms} />
+          ) : (
+            <ul className="divide-y">
+              {data.pendingForms.map((form) => (
+                <li
+                  key={form.id}
+                  className="flex items-center justify-between gap-4 px-6 py-5"
+                  data-testid="dashboard-form"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">{form.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {t.closes} {formatDateTime(form.closesAt)}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/feedback/${form.id}`}
+                    className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'shrink-0')}
                   >
-                    <div className="min-w-0">
-                      <p className="font-medium">{form.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {t.closes} {formatDateTime(form.closesAt)}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/feedback/${form.id}`}
-                      className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'shrink-0')}
-                    >
-                      {t.giveFeedback}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ListBox>
-        </Section>
-        <LatestAnnouncements items={data.announcements} step={3} />
-      </div>
+                    {t.giveFeedback}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ListBox>
+      </Section>
     </div>
   );
 }
@@ -350,66 +339,60 @@ export function TeacherDashboard({ data }: { data: Teacher }) {
         emptyTitle={t.noClassesTeacher}
         audience="teacher"
       />
-      <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-2">
-        {data.feedbackStatus ? (
-          <Section
-            title={t.feedbackStatus}
-            href="/feedback/results"
-            icon={ChartColumnIcon}
-            testId="dashboard-feedback"
-            step={2}
-          >
-            <ListBox>
-              {data.feedbackStatus.length === 0 ? (
-                <SectionEmpty title={t.noFeedbackForms} />
-              ) : (
-                <ul className="divide-y">
-                  {data.feedbackStatus.map((form) => {
-                    const replied = form.responseCount ?? 0;
-                    const enrolled = form.enrolledCount ?? 0;
-                    const share = enrolled > 0 ? Math.round((replied / enrolled) * 100) : 0;
-                    return (
-                      <li
-                        key={form.id}
-                        className="space-y-2.5 px-6 py-5"
-                        data-testid="dashboard-feedback-row"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-medium">{form.section.code}</p>
-                          <Badge variant={form.status === 'open' ? 'secondary' : 'outline'}>
-                            {form.status}
-                          </Badge>
-                        </div>
-                        <div
-                          className="h-1.5 overflow-hidden rounded-full bg-muted"
-                          role="progressbar"
-                          aria-valuemin={0}
-                          aria-valuemax={enrolled}
-                          aria-valuenow={replied}
-                          aria-label={t.responses(replied, enrolled)}
-                        >
-                          <div
-                            className="h-full rounded-full bg-primary"
-                            style={{ width: `${share}%` }}
-                          />
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {t.responses(replied, enrolled)}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </ListBox>
-          </Section>
-        ) : null}
-        <LatestAnnouncements
-          items={data.announcements}
+      <LatestAnnouncements items={data.announcements} step={2} />
+      {data.feedbackStatus ? (
+        <Section
+          title={t.feedbackStatus}
+          href="/feedback/results"
+          icon={ChartColumnIcon}
+          testId="dashboard-feedback"
           step={3}
-          className={data.feedbackStatus ? undefined : 'lg:col-span-2'}
-        />
-      </div>
+        >
+          <ListBox>
+            {data.feedbackStatus.length === 0 ? (
+              <SectionEmpty title={t.noFeedbackForms} />
+            ) : (
+              <ul className="divide-y">
+                {data.feedbackStatus.map((form) => {
+                  const replied = form.responseCount ?? 0;
+                  const enrolled = form.enrolledCount ?? 0;
+                  const share = enrolled > 0 ? Math.round((replied / enrolled) * 100) : 0;
+                  return (
+                    <li
+                      key={form.id}
+                      className="space-y-2.5 px-6 py-5"
+                      data-testid="dashboard-feedback-row"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-medium">{form.section.code}</p>
+                        <Badge variant={form.status === 'open' ? 'secondary' : 'outline'}>
+                          {form.status}
+                        </Badge>
+                      </div>
+                      <div
+                        className="h-1.5 overflow-hidden rounded-full bg-muted"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={enrolled}
+                        aria-valuenow={replied}
+                        aria-label={t.responses(replied, enrolled)}
+                      >
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${share}%` }}
+                        />
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {t.responses(replied, enrolled)}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </ListBox>
+        </Section>
+      ) : null}
     </div>
   );
 }

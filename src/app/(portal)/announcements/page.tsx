@@ -63,7 +63,9 @@ export default async function AnnouncementsPage({
         <ul className="space-y-3" data-testid="announcement-list">
           {result.data.map((item) => (
             <li key={item.id}>
-              <Card>
+              {/* The title's link is stretched over the whole card (after:absolute), so the card is
+                  one big click target but there is still a single link for keyboards and readers. */}
+              <Card className="relative transition-colors hover:bg-muted/40 hover:ring-primary/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
                 <CardHeader>
                   <CardTitle className="flex flex-wrap items-center gap-2">
                     {item.read ? null : <UnreadDot />}
@@ -75,7 +77,10 @@ export default async function AnnouncementsPage({
                     ) : null}
                     <Link
                       href={`/announcements/${item.id}`}
-                      className={cn('hover:underline', item.read ? 'font-normal' : 'font-semibold')}
+                      className={cn(
+                        'outline-none after:absolute after:inset-0 hover:underline',
+                        item.read ? 'font-normal' : 'font-semibold',
+                      )}
                       data-testid="announcement-link"
                     >
                       {item.title}
