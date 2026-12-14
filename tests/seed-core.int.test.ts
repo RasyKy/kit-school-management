@@ -73,12 +73,12 @@ describe('core seed: demo accounts (NFR-01)', () => {
     await expect(signInCookie('inactive@kit.example', 'Demo1234!')).rejects.toThrow(/401/);
   });
 
-  it('NFR-01 the demo student is in SE Year 4', async () => {
+  it('NFR-01 the demo student is in SE Batch 12', async () => {
     const member = await db.cohortMember.findFirstOrThrow({
       where: { user: { email: 'student@kit.example' } },
       include: { cohort: true },
     });
-    expect(member.cohort.name).toBe('SE Year 4');
+    expect(member.cohort.name).toBe('SE Batch 12');
   });
 });
 
@@ -97,20 +97,20 @@ describe('core seed: dataset (NFR-01)', () => {
     expect(terms[1]!.endDate.toISOString().slice(0, 10)).toBe('2027-03-12');
   });
 
-  it('NFR-01 creates 8 cohorts (SE and IT, Years 1 to 4) with 15 students each', async () => {
+  it('NFR-01 creates 8 batches (SE and TM, Batch 12 to 15) with 15 students each', async () => {
     const cohorts = await db.cohort.findMany({
       include: { _count: { select: { members: true } } },
     });
     expect(cohorts).toHaveLength(8);
     expect(cohorts.map((c) => c.name).sort()).toEqual([
-      'IT Year 1',
-      'IT Year 2',
-      'IT Year 3',
-      'IT Year 4',
-      'SE Year 1',
-      'SE Year 2',
-      'SE Year 3',
-      'SE Year 4',
+      'SE Batch 12',
+      'SE Batch 13',
+      'SE Batch 14',
+      'SE Batch 15',
+      'TM Batch 12',
+      'TM Batch 13',
+      'TM Batch 14',
+      'TM Batch 15',
     ]);
     for (const c of cohorts) expect(c._count.members).toBe(15);
   });

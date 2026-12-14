@@ -35,7 +35,7 @@ describe('createUserSchema (PRT-05)', () => {
     });
   });
 
-  it('PRT-05 accepts teachers and admins without a student code or cohort', () => {
+  it('PRT-05 accepts teachers and admins without a student ID or cohort', () => {
     for (const role of ['TEACHER', 'ADMIN']) {
       expect(createUserSchema.safeParse({ name: 'A', email: 'a@kit.example', role }).success).toBe(
         true,
@@ -43,21 +43,21 @@ describe('createUserSchema (PRT-05)', () => {
     }
   });
 
-  it('PRT-05 a student needs a student code', () => {
+  it('PRT-05 a student needs a student ID', () => {
     const noCode: Record<string, unknown> = { ...student };
     delete noCode.studentCode;
     expect(issues(createUserSchema.safeParse(noCode))).toEqual([
-      'studentCode: Students need a student code.',
+      'studentCode: Students need a student ID.',
     ]);
   });
 
-  it('PRT-05 only students have a student code or a cohort', () => {
+  it('PRT-05 only students have a student ID or a cohort', () => {
     const teacher = { name: 'T', email: 't@kit.example', role: 'TEACHER' };
     expect(issues(createUserSchema.safeParse({ ...teacher, studentCode: 'KIT1' }))).toContain(
-      'studentCode: Only students have a student code.',
+      'studentCode: Only students have a student ID.',
     );
     expect(issues(createUserSchema.safeParse({ ...teacher, cohortId: 'c1' }))).toContain(
-      'cohortId: Only students belong to a cohort.',
+      'cohortId: Only students belong to a batch.',
     );
   });
 

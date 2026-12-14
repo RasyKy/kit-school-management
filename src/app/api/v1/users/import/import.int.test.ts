@@ -126,15 +126,15 @@ describe('dry run: every row is OK or an error and nothing is saved (PRT-05)', (
       'Enter a valid email address.',
       'The role must be STUDENT, TEACHER or ADMIN.',
     ]);
-    expect(errors(5)).toEqual(['Students need a student code.']);
+    expect(errors(5)).toEqual(['Students need a student ID.']);
     expect(errors(6)).toEqual([
-      'Only students have a student code.',
-      'Only students belong to a cohort.',
+      'Only students have a student ID.',
+      'Only students belong to a batch.',
     ]);
     expect(errors(7)).toEqual(['This email is already on row 1 of the file.']);
-    expect(errors(8)).toEqual(['This student code is already on row 1 of the file.']);
+    expect(errors(8)).toEqual(['This student ID is already on row 1 of the file.']);
     expect(errors(9)).toEqual([`The email ${admin.email} is already used by an existing user.`]);
-    expect(errors(10)).toEqual(['The cohort "Nope" does not exist.']);
+    expect(errors(10)).toEqual(['The batch "Nope" does not exist.']);
 
     // The v1.0 report fields still work: one entry per message.
     // 9 messages: rows 4 and 6 have two each, rows 5, 7, 8, 9 and 10 one each.
@@ -166,7 +166,7 @@ describe('dry run: every row is OK or an error and nothing is saved (PRT-05)', (
     expect(data.rows[0].status).toBe('ok');
   });
 
-  it('PRT-05 reads a student code that Excel stored as a number', async () => {
+  it('PRT-05 reads a student ID that Excel stored as a number', async () => {
     const { data } = await body(
       await run(await sheet([['Num Code', 'num@kit.example', 'STUDENT', 26011, null]]), {
         dryRun: 'true',
@@ -393,14 +393,14 @@ describe('createImportedUsers: failing rows do not stop the others (PRT-05)', ()
     ).toBe(2);
   });
 
-  it('PRT-05 reports a repeated student code on its own row', async () => {
+  it('PRT-05 reports a repeated student ID on its own row', async () => {
     const outcomes = await createImportedUsers([
       { row: 1, input: input('s1@kit.example', 'KIT29001') },
       { row: 2, input: input('s2@kit.example', 'KIT29001') },
     ]);
     expect(outcomes.get(2)).toEqual({
       ok: false,
-      error: 'The student code KIT29001 is already used by an existing user.',
+      error: 'The student ID KIT29001 is already used by an existing user.',
     });
     expect(await db.user.count({ where: { email: 's2@kit.example' } })).toBe(0);
   });

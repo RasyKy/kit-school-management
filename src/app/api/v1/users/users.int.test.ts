@@ -148,7 +148,7 @@ describe('GET /users (PRT-05)', () => {
     expect(byCohort.data[0].cohortId).toBe(cohort.id);
   });
 
-  it('PRT-05 searches name, email and student code, ignoring case', async () => {
+  it('PRT-05 searches name, email and student ID, ignoring case', async () => {
     await makeUser({
       role: 'STUDENT',
       name: 'Alice Searchable',
@@ -209,7 +209,7 @@ describe('POST /users (PRT-05)', () => {
     });
   });
 
-  it('PRT-05 creates a teacher and an admin without a student code', async () => {
+  it('PRT-05 creates a teacher and an admin without a student ID', async () => {
     for (const role of ['TEACHER', 'ADMIN']) {
       const res = await post({ name: role, email: `${role.toLowerCase()}.new@kit.example`, role });
       expect(res.status).toBe(201);
@@ -226,13 +226,13 @@ describe('POST /users (PRT-05)', () => {
     expect((await json(res)).data.user.email).toBe('sok.dara@kit.example');
   });
 
-  it('PRT-05 returns 400 with fieldErrors when the student code is missing or not allowed', async () => {
+  it('PRT-05 returns 400 with fieldErrors when the student ID is missing or not allowed', async () => {
     const noCode: Record<string, unknown> = { ...body };
     delete noCode.studentCode;
     const missing = await post(noCode);
     expect(missing.status).toBe(400);
     expect((await json(missing)).error.details.fieldErrors.studentCode).toEqual([
-      'Students need a student code.',
+      'Students need a student ID.',
     ]);
 
     const notAllowed = await post({
@@ -242,7 +242,7 @@ describe('POST /users (PRT-05)', () => {
       studentCode: 'KIT1',
     });
     expect((await json(notAllowed)).error.details.fieldErrors.studentCode).toEqual([
-      'Only students have a student code.',
+      'Only students have a student ID.',
     ]);
   });
 
@@ -250,7 +250,7 @@ describe('POST /users (PRT-05)', () => {
     const cohort = await post({ ...body, cohortId: 'no-such-cohort' });
     expect(cohort.status).toBe(400);
     expect((await json(cohort)).error.details.fieldErrors.cohortId).toEqual([
-      'This cohort does not exist.',
+      'This batch does not exist.',
     ]);
 
     expect((await post({ ...body, email: 'not-an-email' })).status).toBe(400);
@@ -267,7 +267,7 @@ describe('POST /users (PRT-05)', () => {
     expect(notJson.status).toBe(400);
   });
 
-  it('PRT-05 returns 409 for a duplicate email (any letter case) and a duplicate student code', async () => {
+  it('PRT-05 returns 409 for a duplicate email (any letter case) and a duplicate student ID', async () => {
     expect((await post(body)).status).toBe(201);
 
     const sameEmail = await post({
@@ -283,7 +283,7 @@ describe('POST /users (PRT-05)', () => {
     const sameCode = await post({ ...body, email: 'other@kit.example', studentCode: 'kit26500' });
     expect(sameCode.status).toBe(409);
     expect((await json(sameCode)).error.details.fieldErrors.studentCode).toEqual([
-      'This student code is already used.',
+      'This student ID is already used.',
     ]);
     expect(await db.user.count({ where: { email: 'other@kit.example' } })).toBe(0);
   });
@@ -354,7 +354,7 @@ describe('PATCH /users/{id} (PRT-05)', () => {
     expect((await patch(admin.id, { name: 'Me' })).status).toBe(200);
   });
 
-  it('PRT-05 changes a student to a teacher: student code and cohort are cleared', async () => {
+  it('PRT-05 changes a student to a teacher: student ID and cohort are cleared', async () => {
     const cohort = await createCohort();
     await patch(student.id, { cohortId: cohort.id });
     const res = await patch(student.id, { role: 'TEACHER' });
@@ -367,11 +367,11 @@ describe('PATCH /users/{id} (PRT-05)', () => {
     expect(await db.cohortMember.count({ where: { userId: student.id } })).toBe(0);
   });
 
-  it('PRT-05 changes a teacher to a student only with a student code', async () => {
+  it('PRT-05 changes a teacher to a student only with a student ID', async () => {
     const noCode = await patch(teacher.id, { role: 'STUDENT' });
     expect(noCode.status).toBe(400);
     expect((await json(noCode)).error.details.fieldErrors.studentCode).toEqual([
-      'Students need a student code.',
+      'Students need a student ID.',
     ]);
 
     const ok = await patch(teacher.id, { role: 'STUDENT', studentCode: 'kit26777' });
@@ -389,12 +389,12 @@ describe('PATCH /users/{id} (PRT-05)', () => {
     expect((await patch(student.id, { cohortId: 'no-such-cohort' })).status).toBe(400);
   });
 
-  it('PRT-05 returns 409 when the new student code belongs to someone else', async () => {
+  it('PRT-05 returns 409 when the new student ID belongs to someone else', async () => {
     const other = await makeUser({ role: 'STUDENT', studentCode: 'KIT26888' });
     const res = await patch(student.id, { studentCode: 'KIT26888' });
     expect(res.status).toBe(409);
     expect((await json(res)).error.details.fieldErrors.studentCode).toEqual([
-      'This student code is already used.',
+      'This student ID is already used.',
     ]);
     expect(other.studentCode).toBe('KIT26888');
   });

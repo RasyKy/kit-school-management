@@ -19,12 +19,12 @@ type SizeConfig = {
 
 const PROGRAMMES = [
   { short: 'SE', name: 'Software Engineering' },
-  { short: 'IT', name: 'Information Technology' },
+  { short: 'TM', name: 'Tourism Management' },
   { short: 'BUS', name: 'Business' },
   { short: 'ARC', name: 'Architecture' },
 ];
 
-// docs/seed-plan.md dataset table. Cohorts = programmes x 4 years (demo: SE and IT only).
+// docs/seed-plan.md dataset table. Cohorts (shown as "Batch" in the app) = programmes x 4 years (demo: SE and TM only).
 export const SEED_SIZES: Record<SeedSize, SizeConfig> = {
   demo: { programmes: PROGRAMMES.slice(0, 2), students: 120, teachers: 12, admins: 2 },
   load: { programmes: PROGRAMMES, students: 1000, teachers: 60, admins: 3 },
@@ -138,9 +138,13 @@ export async function seedCore(prisma: PrismaClient): Promise<void> {
     ],
   });
 
-  // Cohorts, ordered Year 4 first so the demo student (the first student) lands in "SE Year 4".
+  // Batches: Year 4 = Batch 12, Year 3 = Batch 13, Year 2 = Batch 14, Year 1 = Batch 15. Ordered Year 4 first so the demo student (the first student) lands in "SE Batch 12" (Year 4).
   const cohortDefs = config.programmes.flatMap((p) =>
-    [4, 3, 2, 1].map((year) => ({ name: `${p.short} Year ${year}`, programme: p.name, year })),
+    [4, 3, 2, 1].map((year) => ({
+      name: `${p.short} Batch ${16 - year}`,
+      programme: p.name,
+      year,
+    })),
   );
   const cohorts = await prisma.cohort.createManyAndReturn({
     data: cohortDefs,
