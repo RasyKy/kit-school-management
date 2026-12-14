@@ -34,6 +34,7 @@ If code and these docs disagree, the docs win. If a doc looks wrong, stop and te
 ## Folder layout and ownership
 Each person owns whole folders. Only edit files inside the current developer's folders.
 Need a change elsewhere? Stop, explain what is needed, and let the developer ask the owner (issue or PR comment). CODEOWNERS enforces this.
+Exception, taking over a ticket: the lead (Ky Rasy) may do a teammate's ticket to speed things up. Before starting, the lead comments on the ticket's GitHub issue ("A is taking this over") and assigns it to themselves, and tells the owner in the team chat. The ticket's folders are then fair game for that one PR, and CODEOWNERS still asks the folder owner to review it. Nobody else takes over a ticket this way.
 
 | Owner | Module | Folders |
 |---|---|---|
@@ -85,11 +86,17 @@ const session = await requirePermission(req, 'feedback.view_own'); // 401 no ses
 - Demo logins (seed): `admin@kit.example`, `teacher@kit.example`, `student@kit.example`, password `Demo1234!`.
 
 ## How to work a ticket
-1. One ticket (and its requirement IDs) per session and per PR. The developer starts with: "Next ticket: B-05. Plan first, then build."
-2. Plan mode first: read the ticket in `docs/TASKS.md`, the SRS requirements, and the matching openapi operations. Propose a plan listing files to touch (all inside the owner's folders) and tests to write. Wait for approval.
-3. Build in small steps. Write or update tests alongside the code.
-4. Run lint, typecheck and tests before saying it is done. Report what passed and anything skipped.
-5. Do not mark anything done that is not verified. If blocked by another module, use its stub and note it in the PR.
+1. One ticket (and its requirement IDs) per session and per PR. The developer starts with: "Next ticket: B-05. Plan first, then build." If the request names no ticket, ask which one before writing any code.
+2. **Get up to date first, before reading or planning anything** (do these in order, and tell the developer what you found):
+   - `git fetch origin`, then check that `main` is not behind `origin/main` and that the working tree is clean. If it is behind, pull it before creating the branch (`git checkout main && git pull`). Never start a ticket branch from an old `main`.
+   - Read the ticket's GitHub issue, including its comments and milestone: `gh issue view <number> --comments` (the issue number is in the ticket list of `docs/TASKS.md`; the issue title starts with the ticket ID). The issue and its comments win over an older copy of the ticket text.
+   - Check that nobody else is on it: `gh pr list --state open` and `git branch -r` for a PR or branch with the same ticket ID or the same files. If someone is, stop and tell the developer.
+   - If the ticket needs another ticket that is not merged yet, check the issue state of that ticket and use its stub (see Day-0 status).
+3. Plan mode: read the ticket in `docs/TASKS.md`, the SRS requirements, and the matching openapi operations. Propose a plan listing files to touch (all inside the owner's folders) and tests to write. Wait for approval.
+4. Build in small steps. Write or update tests alongside the code.
+5. Run lint, typecheck and tests before saying it is done. Report what passed and anything skipped.
+6. Do not mark anything done that is not verified. If blocked by another module, use its stub and note it in the PR.
+7. Put `Closes #<issue number>` in the PR body so the issue closes when the PR merges.
 
 ## Tests (required)
 - At least one test per requirement ID, with the ID in the name: `it('SCH-05 rejects a room clash with 409')`.
