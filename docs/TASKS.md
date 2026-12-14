@@ -260,7 +260,7 @@ Modules talk to each other only through `src/modules/<name>/index.ts`. A day-0 s
 
 - Branch names carry owner and requirement: `b/sch-05-conflict-409`.
 
-- Keep PRs under about 400 changed lines; rebase on `main` every morning.
+- One ticket per PR; rebase on `main` every morning.
 
 - Friday integration check (30 min, all four): pull `main`, `npm run db:reset`, `npm run dev`, click through all demo accounts, log bugs as issues. A also runs `docker compose up` on a clean checkout so the deploy path never breaks.
 

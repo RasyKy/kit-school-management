@@ -138,7 +138,7 @@ npm run mock           # Prism mock of the whole API on :4010
 - Never commit to `main`. Branch per ticket: `<owner letter>/<req-id>-<slug>`, e.g. `b/sch-05-conflict-409`.
 - Commits: `feat(schedule): SCH-05 reject room clash`. Types: feat, fix, test, docs, refactor, chore.
 - PR title starts with the ticket ID: `B-05: sessions API with conflict check`. Body links the ticket and lists requirement IDs.
-- Keep PRs under about 400 changed lines. Rebase on `main` every morning.
+- One ticket per PR. Rebase on `main` every morning.
 - 1 approval + green CI required; squash merge only; no force push to shared branches.
 - Reviews: first review within 24 hours. `.github/CODEOWNERS` requests the right reviewer; a PR with no review after 24 hours gets the label `review-overdue` and the lead is tagged. Checklist and routine: `docs/REVIEW.md`.
 - Never commit `.env`, generated Prisma client, or files outside the owner's folders.
