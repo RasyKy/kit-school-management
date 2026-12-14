@@ -4,37 +4,22 @@ import { messages } from '@/modules/portal/messages';
 
 const t = messages.shell;
 
-// The KIT logo next to the product name. `size` "lg" is the login page, "md" the sidebar, "sm" the
-// phone top bar. The logo is decorative here (the name is the text), so its alt text is empty.
-export function BrandMark({
-  size = 'md',
-  className,
-}: {
-  size?: 'sm' | 'md' | 'lg';
-  className?: string;
-}) {
-  const px = size === 'lg' ? 64 : size === 'md' ? 44 : 32;
+// The KIT logo next to the product name, on one line: the sidebar, the phone top bar and the phone
+// menu. The logo is decorative here (the name is the text), so its alt text is empty.
+export function BrandMark({ className }: { className?: string }) {
   return (
-    <div className={cn('flex items-center gap-3', className)}>
+    <div className={cn('flex min-w-0 items-center gap-2.5', className)}>
       <Image
         src="/kit-logo.png"
         alt=""
-        width={px}
-        height={px}
+        width={32}
+        height={32}
         priority
-        className="shrink-0 rounded-full bg-card ring-2 ring-gold/70"
+        className="size-8 shrink-0 rounded-full ring-1 ring-border"
       />
-      <div className="min-w-0 leading-tight">
-        <p
-          className={cn(
-            'font-semibold tracking-tight',
-            size === 'lg' ? 'text-2xl' : size === 'md' ? 'text-lg' : 'text-base',
-          )}
-        >
-          {t.brandShort}
-        </p>
-        {size !== 'sm' ? <p className="text-xs text-gold">{t.brandTagline}</p> : null}
-      </div>
+      <p className="truncate text-base font-semibold tracking-tight text-foreground">
+        {t.brandShort}
+      </p>
     </div>
   );
 }

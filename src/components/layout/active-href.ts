@@ -1,6 +1,7 @@
 // Pure helpers for the menu with no imports, so the browser bundle can use them without pulling in
 // any server code (the database client, auth). The server-side menu is built in build-nav.ts.
-export type ShellLink = { href: string; label: string };
+/** One menu link. `admin` links are listed under their own heading, after the everyday pages. */
+export type ShellLink = { href: string; label: string; admin: boolean };
 
 /**
  * The one link to mark as the current page: the longest href that is the path or a parent of it.

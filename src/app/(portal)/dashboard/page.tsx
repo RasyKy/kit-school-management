@@ -22,27 +22,12 @@ function partOfDay(now: Date): 'morning' | 'afternoon' | 'evening' {
   return hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
 }
 
-function bandFor(data: DashboardDto) {
+function summaryFor(data: DashboardDto): string {
   if (data.kind === 'student') {
-    return {
-      summary: t.summaryStudent(data.todayClasses.length, data.pendingForms.length),
-      stats: [
-        { label: t.statClasses, value: data.todayClasses.length },
-        { label: t.statForms, value: data.pendingForms.length },
-        { label: t.statAnnouncements, value: data.announcements.length },
-      ],
-    };
+    return t.summaryStudent(data.todayClasses.length, data.pendingForms.length);
   }
-  if (data.kind === 'teacher') {
-    return {
-      summary: t.summaryTeacher(data.todayClasses.length),
-      stats: [
-        { label: t.statClasses, value: data.todayClasses.length },
-        { label: t.statAnnouncements, value: data.announcements.length },
-      ],
-    };
-  }
-  return { summary: t.summaryAdmin(data.conflictCount), stats: undefined };
+  if (data.kind === 'teacher') return t.summaryTeacher(data.todayClasses.length);
+  return t.summaryAdmin(data.conflictCount);
 }
 
 // PRT-04: the home page after sign-in. One page, three views chosen by getDashboard from permissions.
@@ -62,15 +47,13 @@ export default async function DashboardPage() {
     day: 'numeric',
     month: 'long',
   }).format(new Date(`${todayInPhnomPenh(now)}T12:00:00+07:00`));
-  const band = bandFor(data);
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
       <WelcomeBand
         greeting={t.greeting(partOfDay(now), firstName)}
         date={date}
-        summary={band.summary}
-        stats={band.stats}
+        summary={summaryFor(data)}
       />
       {data.kind === 'student' ? <StudentDashboard data={data} /> : null}
       {data.kind === 'teacher' ? <TeacherDashboard data={data} /> : null}

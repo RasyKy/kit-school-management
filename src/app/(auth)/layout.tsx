@@ -26,11 +26,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             width={64}
             height={64}
             priority
-            className="rounded-full bg-card ring-2 ring-gold/70"
+            className="rounded-full bg-card"
           />
           <div>
             <p className="text-2xl font-semibold">{t.product}</p>
-            <p className="text-sm text-gold">{t.school}</p>
+            <p className="text-sm text-brand-muted-foreground">{t.school}</p>
           </div>
         </div>
         <div className="max-w-md space-y-6">
@@ -38,7 +38,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <ul className="space-y-3 text-brand-muted-foreground">
             {t.points.map((point) => (
               <li key={point} className="flex items-center gap-3">
-                <span className="flex size-6 items-center justify-center rounded-full bg-gold text-gold-foreground">
+                <span className="flex size-6 items-center justify-center rounded-full bg-brand-foreground/15 text-brand-foreground">
                   <CheckIcon className="size-3.5" aria-hidden="true" />
                 </span>
                 {point}
@@ -58,7 +58,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
               width={72}
               height={72}
               priority
-              className="rounded-full ring-2 ring-gold/70"
+              className="rounded-full ring-1 ring-border"
             />
             <div>
               <p className="text-xl font-semibold">{t.product}</p>

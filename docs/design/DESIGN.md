@@ -33,12 +33,12 @@ Use theme tokens only: `bg-primary`, `text-muted-foreground`, `border-input`. Ne
 | `border` | Decorative lines and dividers |
 | `input` | Borders of inputs and selects (darker than `border` so the control is visible, 3:1) |
 | `ring` | Focus ring (3:1 against the page) |
-| `sidebar*` | The app shell navigation (D-01): deep KIT green, the current page in gold |
-| `brand` / `brand-foreground` / `brand-muted-foreground` | Deep KIT green surfaces: the dashboard welcome band, the login panel, the phone top bar |
-| `gold` / `gold-foreground` | KIT gold accents: pinned badges, avatar, big numbers on `brand`. Gold text only on `brand`, never on the page or a card (too light) |
+| `sidebar*` | The app shell navigation (D-01): white, with the current page on a soft green tint (`sidebar-primary`) |
+| `brand` / `brand-foreground` / `brand-muted-foreground` | Deep KIT green surfaces: the dashboard welcome band and the login panel only |
+| `gold` / `gold-foreground` | The logo's gold. Defined and contrast-tested, but **not used by components**: gold next to green competes for attention |
 | `chart-1` to `chart-5` | Fills in the timetable grid and charts. Never put text directly on them: use `bg-chart-1/15` with `text-foreground`. |
 
-**KIT brand.** The palette comes from the school logo (`public/kit-logo.png`): KIT green `#025E51` is `primary`, KIT gold `#D6B544` is `gold`, on a warm ivory page. Green surfaces (sidebar, phone top bar, login panel) are plain solid colours: no texture, no pattern. The only gradient is the dashboard welcome band (`bg-linear-to-br from-brand to-primary`). Headings have no underline or divider; spacing separates them from the content.
+**KIT brand.** The palette comes from the school logo (`public/kit-logo.png`): KIT green `#025E51` is `primary`, KIT gold `#D6B544` is `gold`. **Colour budget (60-30-10):** most of the screen is the neutral page and white cards; borders and grey text make up the middle; KIT green is the one accent, used only for what is active or clickable (current menu item, buttons, links, progress) and for the dashboard welcome band. Gold appears only inside the logo. Red only for problems (errors, "Needs attention"). The login panel is plain solid green: no texture, no pattern. The only gradient is the dashboard welcome band (`bg-linear-to-br from-brand to-primary`). Headings have no underline or divider; spacing separates them from the content.
 
 Tints: write `bg-success/10 text-success`. The 10% tint is contrast-tested for `destructive`, `success`, `warning` and `info`. Do not use other opacities for text backgrounds.
 
@@ -79,8 +79,10 @@ Why: WCAG 2.2 SC 1.4.12 (line height 1.5, paragraph spacing 2x) and technique C2
 
 See "Typography" below for the font, sizes and reading rules.
 - Spacing is Tailwind's 4 px scale. Gaps inside a form or card: `gap-4`. Between page sections: `space-y-6`. Page padding: `p-4`, `sm:p-6`.
-- Shape: `rounded-xl` for cards and panels (radius 0.75rem); components bring their own radius. Shadows: `shadow-sm`, and `shadow-lg` only on the welcome band.
-- Motion: panels may fade in on load with `animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-500 motion-reduce:animate-none` and `delay-100` to `delay-300` (see `dashboard-views.tsx`). Always include `motion-reduce:animate-none`. Nothing else moves.
+- Shape: `rounded-xl` for cards and panels (radius 0.75rem); components bring their own radius. No shadows on cards (the card ring is enough); popovers and menus bring their own.
+- Section cards (dashboard, see `dashboard-views.tsx` `Section`): one header row, `border-b`, title (`text-base font-semibold`) and an optional count on the left, one "View ..." link with a chevron on the right. Lists inside are rows split by `divide-y`, padding `px-5 py-4`. Cards in the same row are the same height (`h-full` in a grid). Never put the "View all" link at the bottom.
+- Dashboard order, top to bottom: welcome band, the full-width "today" section, then two equal columns. Admin: a uniform grid of stat tiles, then shortcuts. Same-type cards always share size and layout.
+- Motion: panels may fade in on load with `animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 motion-reduce:animate-none` and `delay-75` to `delay-200` (see `dashboard-views.tsx`). Always include `motion-reduce:animate-none`. Nothing else moves.
 - Breakpoints are Tailwind's defaults (`sm` 640, `md` 768, `lg` 1024). Design for 375 and 1440, check 768 once.
 
 ## 3. Page anatomy
@@ -100,7 +102,10 @@ See "Typography" below for the font, sizes and reading rules.
 ### App shell contract (for D-01)
 
 - The menu is built from each module's `nav.ts` (`NavItem`: `href`, `label`, `permission`) and filtered by `me.permissions` from `GET /api/v1/me`. Hiding is cosmetic; the server always checks.
-- Phone: a top bar with the app name, a menu button that opens a `Sheet` with the links, and the user's name with a "Sign out" link to `/logout`. From `lg`: a fixed sidebar styled with the `sidebar*` tokens.
+- Phone: a white top bar with the menu button and the logo row; the button opens a `Sheet` with the same menu. From `lg`: a fixed white sidebar (`w-64`, `border-r`) styled with the `sidebar*` tokens: logo row, menu, account row pinned to the bottom.
+- Logo row: the logo and "KIT School System" on one line (`BrandMark`). No tagline, no second colour.
+- Menu items: an icon (lucide, `src/components/layout/nav-icons.ts`) plus a short noun label, `h-10`. Admin pages sit under an "Administration" heading. Add an icon for every new page; labels stay short ("Timetable", not "My timetable").
+- Account row: avatar initials, name and role; clicking it opens a menu with "Change password" and "Sign out".
 - Every link is a real `<a>` (Next `Link`), reachable by Tab, with a visible focus ring and `aria-current="page"` on the active one.
 - Add a "Skip to content" link as the first focusable element; the `main` element carries the matching id.
 
