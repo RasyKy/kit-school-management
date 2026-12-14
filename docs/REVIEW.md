@@ -16,7 +16,7 @@ gh pr checkout <number>                       # run it locally when the change i
 ## What to check, in this order
 
 1. **CI is green** (`checks`, `e2e`, `secrets`, `docker`). A red PR gets a one-line comment, not a full review.
-2. **It is one ticket.** The title starts with the ticket ID, the body lists requirement IDs and says `Closes #N`, and the diff is under about 400 lines (tests do not count).
+2. **It is one ticket.** The title starts with the ticket ID, the body lists requirement IDs and says `Closes #N`.
 3. **Scope.** Every changed file is inside the author's folders (table in `CLAUDE.md`). Anything in another owner's folder, or in `package.json`, `prisma/`, `docs/*.yaml` or `.github/`, needs that owner's approval and usually its own PR.
 4. **Frozen contracts are untouched** (`prisma/schema.prisma`, `prisma/sql/constraints.sql`, `prisma.config.ts`, `docs/openapi.yaml`, `docs/auth.md`, `docs/seed-plan.md`), unless the PR is an approved contract PR.
 5. **Tests.** At least one test per requirement ID with the ID in its name; every new API route has a 401 test and a 403 test for each role that lacks its permission; nothing skipped, deleted or weakened to get green.
