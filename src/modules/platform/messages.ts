@@ -52,7 +52,8 @@ export const messages = {
     filterAll: 'All',
     statusActive: 'Active',
     statusInactive: 'Inactive',
-    mustChangeBadge: 'Must change password',
+    mustChangeBadge: 'Waiting for first sign-in',
+    noValue: '—',
     you: 'You',
     columns: {
       name: 'Name',
