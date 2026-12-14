@@ -4,8 +4,33 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Type scale (docs/design/DESIGN.md "Typography"). Tailwind's defaults are 12 px captions and 14 px
+ * UI text at 1.33-1.43 line height; these are larger and looser so long days on a phone are easier:
+ * nothing below 13 px, and line height 1.5 or more for every size people read in sentences (WCAG
+ * 1.4.12 and technique C21). Headings keep a tighter line height.
+ */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1rem;
+  --text-base--line-height: 1.65;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.15;
+}
+
 @theme inline {
-  --font-heading: var(--font-display);
+  --font-heading: var(--font-sans);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-muted-foreground: var(--brand-muted-foreground);
@@ -75,7 +100,7 @@
   --secondary: oklch(0.945 0.022 172);
   --secondary-foreground: oklch(0.3 0.06 180);
   --muted: oklch(0.955 0.01 95);
-  --muted-foreground: oklch(0.47 0.025 180);
+  --muted-foreground: oklch(0.44 0.025 180);
   --accent: oklch(0.95 0.045 93);
   --accent-foreground: oklch(0.34 0.06 75);
   --destructive: oklch(0.48 0.19 27);
@@ -149,33 +174,6 @@
   --sidebar-ring: oklch(0.8 0.13 93);
 }
 
-/*
- * Brand texture: a soft gold glow in one corner of a deep green surface (sidebar, welcome band).
- * Built from the tokens above, so it follows any colour change.
- */
-@utility kit-glow {
-  background-image:
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in oklch, var(--gold) 22%, transparent),
-      transparent 55%
-    ),
-    radial-gradient(
-      circle at 0% 100%,
-      color-mix(in oklch, var(--primary) 45%, transparent),
-      transparent 60%
-    );
-}
-
-/* A thin gold rule under display headings. */
-@utility kit-rule {
-  background-image: linear-gradient(
-    90deg,
-    var(--gold),
-    color-mix(in oklch, var(--gold) 0%, transparent)
-  );
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -185,5 +183,15 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Headings break into even lines; paragraphs avoid a single word on the last line. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
   }
 }

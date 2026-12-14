@@ -84,7 +84,9 @@ export default async function AnnouncementsPage({
                   </p>
                 </CardHeader>
                 <CardContent>
-                  <p className="line-clamp-2 text-sm">{previewText(item.body)}</p>
+                  <p className="line-clamp-2 max-w-prose text-muted-foreground">
+                    {previewText(item.body)}
+                  </p>
                 </CardContent>
               </Card>
             </li>

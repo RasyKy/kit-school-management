@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { Fraunces, Geist } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
-// Display face for page titles, greetings and big numbers (`font-heading`). A warm serif with an
-// academic feel, next to Geist for everything else. Loaded by next/font: no package, self-hosted.
-const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-display' });
+// One typeface for everything: Inter, a plain, widely used screen font with a normal zero. Variable
+// weight, self-hosted by next/font (no package). Rules and sizes: docs/design/DESIGN.md "Typography".
+const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
   // Pages set `title` and get "Rooms | KIT School System".
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={cn('font-sans', geist.variable, fraunces.variable)}>
+    <html lang="en" className={cn('font-sans antialiased', inter.variable)}>
       <body>
         {children}
         {/* Toasts for non-blocking feedback ("Room saved"). Light only until a theme provider exists. */}

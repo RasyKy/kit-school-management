@@ -62,7 +62,7 @@ export function WelcomeBand({
   return (
     <section
       className={cn(
-        'relative isolate overflow-hidden rounded-2xl bg-brand kit-glow p-6 text-brand-foreground shadow-lg sm:p-8',
+        'relative isolate overflow-hidden rounded-2xl bg-linear-to-br from-brand to-primary p-6 text-brand-foreground shadow-lg sm:p-8',
         reveal(0),
       )}
       data-testid="dashboard-welcome"
@@ -74,20 +74,15 @@ export function WelcomeBand({
         height={260}
         className="pointer-events-none absolute -right-16 -bottom-20 -z-10 rounded-full opacity-10 sm:-right-8 sm:-bottom-16"
       />
-      <p className="text-xs font-medium tracking-widest text-gold uppercase">{date}</p>
-      <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-        {greeting}
-      </h1>
-      <div className="mt-3 h-0.5 w-16 rounded-full kit-rule" aria-hidden="true" />
+      <p className="text-sm font-medium text-gold">{date}</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{greeting}</h1>
       <p className="mt-3 max-w-prose text-brand-muted-foreground">{summary}</p>
       {stats && stats.length > 0 ? (
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
           {stats.map((stat) => (
             <div key={stat.label}>
               <dt className="text-xs text-brand-muted-foreground">{stat.label}</dt>
-              <dd className="font-heading text-3xl font-semibold text-gold tabular-nums">
-                {stat.value}
-              </dd>
+              <dd className="text-3xl font-semibold text-gold">{stat.value}</dd>
             </div>
           ))}
         </dl>
@@ -122,7 +117,7 @@ function Panel({
           <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
             <Icon className="size-4.5" aria-hidden="true" />
           </span>
-          <h2 className="font-heading text-xl font-semibold tracking-tight">{title}</h2>
+          <h2 className="text-xl font-semibold">{title}</h2>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">{children}</CardContent>
@@ -174,10 +169,8 @@ function TodayClasses({
               data-testid="dashboard-class"
             >
               <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-lg bg-secondary py-2 text-secondary-foreground">
-                <span className="font-heading text-lg leading-none font-semibold tabular-nums">
-                  {entry.start}
-                </span>
-                <span className="mt-1 text-xs tabular-nums">{entry.end}</span>
+                <span className="text-lg leading-none font-semibold">{entry.start}</span>
+                <span className="mt-1 text-xs">{entry.end}</span>
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-medium">{entry.course.title}</p>
@@ -381,12 +374,7 @@ function Stat({
             <Icon className="size-4.5" aria-hidden="true" />
           </span>
         </div>
-        <p
-          className={cn(
-            'font-heading text-4xl font-semibold tracking-tight tabular-nums',
-            warn && 'text-destructive',
-          )}
-        >
+        <p className={cn('text-4xl font-semibold tracking-tight', warn && 'text-destructive')}>
           {value}
         </p>
         {alert ? (

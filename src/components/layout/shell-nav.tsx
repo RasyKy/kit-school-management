@@ -37,19 +37,12 @@ export function ShellNav({
                 onClick={onNavigate}
                 aria-current={isCurrent ? 'page' : undefined}
                 className={cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                  'block rounded-lg px-3 py-2.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                   isCurrent
                     ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-sm'
                     : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    isCurrent ? 'bg-sidebar-primary-foreground' : 'bg-sidebar-border',
-                  )}
-                />
                 {link.label}
               </Link>
             </li>

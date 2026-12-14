@@ -65,9 +65,7 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-semibold">
-          {messages.auth.loginTitle}
-        </CardTitle>
+        <CardTitle className="text-2xl font-semibold">{messages.auth.loginTitle}</CardTitle>
         <CardDescription>{messages.auth.loginDescription}</CardDescription>
       </CardHeader>
       <CardContent>
