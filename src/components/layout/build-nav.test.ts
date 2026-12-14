@@ -42,15 +42,23 @@ describe('buildNav (PRT-10)', () => {
       { href: '/a', label: 'A', permission: 'users.manage' as const },
       { href: '/b', label: 'B', permission: 'announcements.read' as const },
     ];
-    expect(buildNav('STUDENT', only)).toEqual([{ href: '/b', label: 'B' }]);
+    expect(buildNav('STUDENT', only)).toEqual([{ href: '/b', label: 'B', admin: false }]);
+  });
+
+  it('PRT-10 admin pages are flagged and listed after everyday pages, users first', () => {
+    const links = buildNav('ADMIN');
+    const firstAdmin = links.findIndex((link) => link.admin);
+    expect(links.slice(firstAdmin).every((link) => link.admin)).toBe(true);
+    expect(links.slice(0, firstAdmin).some((link) => link.href.startsWith('/admin'))).toBe(false);
+    expect(links[firstAdmin]?.href).toBe('/admin/users');
   });
 });
 
 describe('activeHref (NFR-10)', () => {
   const links = [
-    { href: '/admin/feedback', label: 'Manage forms' },
-    { href: '/admin/feedback/reports', label: 'Reports' },
-    { href: '/schedule', label: 'My timetable' },
+    { href: '/admin/feedback', label: 'Manage forms', admin: true },
+    { href: '/admin/feedback/reports', label: 'Reports', admin: true },
+    { href: '/schedule', label: 'Timetable', admin: false },
   ];
 
   it('NFR-10 marks the exact page', () => {

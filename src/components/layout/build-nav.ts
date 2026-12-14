@@ -19,14 +19,42 @@ const ALL_ITEMS: readonly NavItem[] = [
   ...platformNav,
 ];
 
-/** The links this role may see, in menu order, without duplicates. */
+/**
+ * Admin pages in the order an admin sets up a term: people, the term and its structure, the
+ * timetable, then feedback. A page missing from this list goes after the listed ones.
+ */
+const ADMIN_ORDER: readonly string[] = [
+  '/admin/users',
+  '/admin/terms',
+  '/admin/cohorts',
+  '/admin/rooms',
+  '/admin/courses',
+  '/admin/sections',
+  '/admin/timetable-import',
+  '/admin/conflicts',
+  '/admin/feedback',
+  '/admin/feedback/reports',
+];
+
+const isAdminHref = (href: string) => href === '/admin' || href.startsWith('/admin/');
+
+function adminRank(href: string): number {
+  const index = ADMIN_ORDER.indexOf(href);
+  return index === -1 ? ADMIN_ORDER.length : index;
+}
+
+/** The links this role may see, in menu order, without duplicates: everyday pages, then admin. */
 export function buildNav(role: Role, items: readonly NavItem[] = ALL_ITEMS): ShellLink[] {
   const seen = new Set<string>();
   const links: ShellLink[] = [];
   for (const item of items) {
     if (!can(role, item.permission) || seen.has(item.href)) continue;
     seen.add(item.href);
-    links.push({ href: item.href, label: item.label });
+    links.push({ href: item.href, label: item.label, admin: isAdminHref(item.href) });
   }
-  return links;
+  const everyday = links.filter((link) => !link.admin);
+  const admin = links
+    .filter((link) => link.admin)
+    .sort((a, b) => adminRank(a.href) - adminRank(b.href));
+  return [...everyday, ...admin];
 }

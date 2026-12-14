@@ -62,8 +62,7 @@ describe.each(['light', 'dark'] as const)('design tokens, %s theme (NFR-10)', (t
     ['sidebar-accent-foreground', 'sidebar-accent'],
     ['brand-foreground', 'brand'], // welcome band, phone top bar
     ['brand-muted-foreground', 'brand'],
-    ['gold', 'brand'], // gold text and numbers on the band
-    ['gold-foreground', 'gold'], // gold badges and buttons
+    ['gold-foreground', 'gold'], // kept for the logo colour; not used by components
     ['sidebar-foreground', 'sidebar-accent'], // menu hover
   ];
 
@@ -100,7 +99,7 @@ describe.each(['light', 'dark'] as const)('design tokens, %s theme (NFR-10)', (t
     expect(contrast(solid('ring'), solid('card'))).toBeGreaterThanOrEqual(AA_UI);
   });
 
-  it('NFR-10 the gold focus ring is at least 3:1 against the sidebar', () => {
+  it('NFR-10 the sidebar focus ring is at least 3:1 against the sidebar', () => {
     expect(contrast(solid('sidebar-ring'), solid('sidebar'))).toBeGreaterThanOrEqual(AA_UI);
   });
 

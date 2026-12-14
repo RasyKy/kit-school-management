@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { db } from '@/lib/db';
+import { messages } from '@/modules/portal/messages';
 import { getValidSession } from '@/lib/session';
 import { AppShell } from './app-shell';
 import { buildNav } from './build-nav';
@@ -15,7 +16,11 @@ export async function ShellLayout({ children }: { children: ReactNode }) {
 
   const user = await db.user.findUnique({ where: { id: session.userId }, select: { name: true } });
   return (
-    <AppShell links={buildNav(session.role)} userName={user?.name ?? ''}>
+    <AppShell
+      links={buildNav(session.role)}
+      userName={user?.name ?? ''}
+      roleLabel={messages.shell.roles[session.role]}
+    >
       {children}
     </AppShell>
   );

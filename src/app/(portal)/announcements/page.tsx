@@ -65,7 +65,7 @@ export default async function AnnouncementsPage({
                 <CardHeader>
                   <CardTitle className="flex flex-wrap items-center gap-2">
                     {item.pinned ? (
-                      <Badge className="bg-gold text-gold-foreground">
+                      <Badge variant="secondary">
                         <PinIcon aria-hidden="true" />
                         {t.pinned}
                       </Badge>

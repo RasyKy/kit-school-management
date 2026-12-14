@@ -1,8 +1,8 @@
 // All UI strings for the schedule module (kept in one place so Khmer can be added later).
 export const messages = {
   nav: {
-    myTimetable: 'My timetable',
-    roomTimetables: 'Room timetables',
+    myTimetable: 'Timetable',
+    roomTimetables: 'Room schedules',
     terms: 'Terms',
     cohorts: 'Cohorts',
     rooms: 'Rooms',
