@@ -39,7 +39,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
         <header className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             {item.pinned ? (
-              <Badge variant="secondary">
+              <Badge className="bg-gold text-gold-foreground">
                 <PinIcon aria-hidden="true" />
                 {t.pinned}
               </Badge>

@@ -1,4 +1,6 @@
 // All UI strings for the portal module (kept in one place so Khmer can be added later).
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export const messages = {
   nav: {
     dashboard: 'Dashboard',
@@ -7,6 +9,23 @@ export const messages = {
   dashboard: {
     title: 'Dashboard',
     welcome: (name: string) => `Hello, ${name}`,
+    greeting: (part: 'morning' | 'afternoon' | 'evening', name: string) => `Good ${part}, ${name}`,
+    summaryStudent: (classes: number, forms: number) =>
+      `${plural(classes, 'class', 'classes')} today${forms > 0 ? ` and ${plural(forms, 'feedback form', 'feedback forms')} waiting for you` : ''}.`,
+    summaryTeacher: (classes: number) =>
+      classes > 0
+        ? `You teach ${plural(classes, 'class', 'classes')} today.`
+        : 'No teaching today.',
+    summaryAdmin: (conflicts: number) =>
+      conflicts > 0
+        ? `${plural(conflicts, 'timetable conflict needs', 'timetable conflicts need')} your attention.`
+        : 'The timetable has no conflicts. Here is the school at a glance.',
+    statClasses: 'Classes today',
+    statForms: 'Forms waiting',
+    statAnnouncements: 'New announcements',
+    needsAttention: 'Needs attention',
+    allClear: 'All clear',
+    pinned: 'Pinned',
     today: (date: string) => `Today, ${date}`,
     todayClasses: 'Classes today',
     noClassesStudent: 'No classes today',
@@ -115,6 +134,8 @@ export const messages = {
   },
   shell: {
     appName: 'KIT School System',
+    brandShort: 'KIT School System',
+    brandTagline: 'Kirirom Institute of Technology',
     skipToContent: 'Skip to content',
     mainNavigation: 'Main navigation',
     openMenu: 'Open menu',
