@@ -38,7 +38,7 @@ This SRS is the single source of truth for scope. Each teammate copies the secti
 | Course | A subject in the catalog, e.g. "SE301 Software Engineering" |
 | Section | One running instance of a course in a term, taught by a teacher to a group of students |
 | Term | An academic semester with start and end dates |
-| Cohort | A group of students who share a timetable (e.g. "SE Year 4") |
+| Cohort | A group of students who share a timetable (e.g. "SE Batch 12"; shown as "Batch" in the app) |
 | Session | One scheduled meeting of a section: day, start time, end time, room |
 | Feedback form | A set of questions opened for a section during a time window |
 | Response | One anonymous submission to a feedback form |
@@ -231,7 +231,7 @@ Fifteen core tables, plus FeedbackTemplate, FeedbackTemplateQuestion, AuditLog, 
 | --- | --- | --- |
 | User | id, email (unique), name, role, studentCode?, mustChangePassword, isActive | Better Auth adds Session and Account tables |
 | Term | id, name, startDate, endDate, isCurrent | Only one isCurrent = true |
-| Cohort | id, name, programme, year | e.g. "SE Year 4" |
+| Cohort | id, name, programme, year | e.g. "SE Batch 12" |
 | CohortMember | cohortId, userId | Student belongs to one cohort per term |
 | Course | id, code (unique), title, credits | Catalog entry |
 | Section | id, courseId, termId, teacherId, cohortId?, capacity, label | One class run in a term |

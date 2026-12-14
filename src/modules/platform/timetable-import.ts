@@ -102,7 +102,7 @@ export const SESSION_IMPORT_COLUMNS: ColumnSpec[] = [
     header: 'cohort',
     required: false,
     description: t.templateCohort,
-    example: 'SE Year 4',
+    example: 'SE Batch 12',
   },
   {
     key: 'capacity',

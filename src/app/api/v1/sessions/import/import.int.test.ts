@@ -289,7 +289,7 @@ describe('dry run: every row is OK or an error and nothing is saved (SCH-12)', (
     expect(msgs(12)).toEqual(['No user has the email nobody@kit.example.']);
     expect(msgs(13)).toEqual(['not.a.teacher@kit.example is not a teacher.']);
     expect(msgs(14)).toEqual(['teacher.gone@kit.example is deactivated.']);
-    expect(msgs(15)).toEqual(['The cohort "No Such Cohort" does not exist.']);
+    expect(msgs(15)).toEqual(['The batch "No Such Cohort" does not exist.']);
     expect(msgs(16)).toEqual(['The capacity must be a whole number from 1 to 1000.']);
     expect(msgs(17)).toEqual(['This is the same session as row 1.']);
     expect(msgs(18)).toEqual(['Room B201 is already booked by SE301-A on Mon 08:00-09:30.']);
@@ -408,7 +408,7 @@ describe('dry run: every row is OK or an error and nothing is saved (SCH-12)', (
     expect(data.rows[0].errors).toEqual([
       'Room B201 is already booked by SE301-A on Mon 08:00-09:30.',
       'The teacher already teaches IT205-B on Mon 09:00-10:00 in B202.',
-      'The cohort already has SE302-A on Mon 09:00-10:00 in B203.',
+      'The batch already has SE302-A on Mon 09:00-10:00 in B203.',
       '3 students are also in SE303-A on Sat 09:00-10:00.',
     ]);
   });

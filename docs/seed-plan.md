@@ -16,7 +16,7 @@
 |---|---|---|---|
 | admin@kit.example | `Demo1234!` | ADMIN | mustChangePassword = false |
 | teacher@kit.example | `Demo1234!` | TEACHER | teaches 3 sections incl. one above and one below feedback threshold |
-| student@kit.example | `Demo1234!` | STUDENT | SE Year 4, 5 sections, 2 open feedback forms pending |
+| student@kit.example | `Demo1234!` | STUDENT | SE Batch 12 (Year 4), 5 sections, 2 open feedback forms pending |
 | newuser@kit.example | `Temp1234!` | STUDENT | mustChangePassword = true (demos PRT-03) |
 | inactive@kit.example | `Demo1234!` | TEACHER | isActive = false (demos blocked login) |
 
@@ -25,7 +25,7 @@
 | Entity | demo | load | Notes |
 |---|---|---|---|
 | Terms | 2 | 2 | `2025-26 Semester 2` (2026-03-02 to 2026-07-10, past) and `2026-27 Semester 1` (2026-11-02 to 2027-03-12, isCurrent) |
-| Cohorts | 8 | 16 | SE, IT, Business, Architecture x Year 1 to 4 (demo: SE and IT only) |
+| Cohorts | 8 | 16 | SE, TM (Tourism Management), Business, Architecture x Batch 12 to 15, i.e. Year 4 to 1 (demo: SE and TM only) |
 | Students | 120 | 1,000 | Spread evenly over cohorts |
 | Teachers | 12 | 60 | |
 | Admins | 2 | 3 | |
