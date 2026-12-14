@@ -9,10 +9,12 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { can } from '@/lib/rbac';
+import { cn } from '@/lib/utils';
 import { getValidSession } from '@/lib/session';
 import { formatDateTime } from '@/modules/portal/format';
 import { previewText } from '@/modules/portal/markdown';
 import { messages } from '@/modules/portal/messages';
+import { UnreadDot } from '@/modules/portal/unread-dot';
 import { listAnnouncementsQuerySchema } from '@/modules/portal/schemas';
 import { listAnnouncements } from '@/modules/portal/service';
 
@@ -61,9 +63,12 @@ export default async function AnnouncementsPage({
         <ul className="space-y-3" data-testid="announcement-list">
           {result.data.map((item) => (
             <li key={item.id}>
-              <Card>
+              {/* The title's link is stretched over the whole card (after:absolute), so the card is
+                  one big click target but there is still a single link for keyboards and readers. */}
+              <Card className="relative transition-colors hover:bg-muted/40 hover:ring-primary/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
                 <CardHeader>
                   <CardTitle className="flex flex-wrap items-center gap-2">
+                    {item.read ? null : <UnreadDot />}
                     {item.pinned ? (
                       <Badge variant="secondary">
                         <PinIcon aria-hidden="true" />
@@ -72,7 +77,10 @@ export default async function AnnouncementsPage({
                     ) : null}
                     <Link
                       href={`/announcements/${item.id}`}
-                      className="hover:underline"
+                      className={cn(
+                        'outline-none after:absolute after:inset-0 hover:underline',
+                        item.read ? 'font-normal' : 'font-semibold',
+                      )}
                       data-testid="announcement-link"
                     >
                       {item.title}

@@ -23,6 +23,7 @@ export const messages = {
     needsAttention: 'Needs attention',
     allClear: 'All clear',
     pinned: 'Pinned',
+    newCount: (count: number) => `${count} new`,
     today: (date: string) => `Today, ${date}`,
     todayClasses: 'Today’s classes',
     roomWord: 'Room',
@@ -90,6 +91,7 @@ export const messages = {
     loading: 'Loading announcements',
     loadError: 'The announcements could not be loaded.',
     pinned: 'Pinned',
+    unread: 'Unread',
     by: 'By',
     expires: 'Shown until',
     back: 'All announcements',
@@ -138,6 +140,7 @@ export const messages = {
     menuDescription: 'Pages you can open',
     signOut: 'Sign out',
     noPages: 'No pages are available for your account yet.',
+    unreadBadge: 'unread',
   },
   timetable: {
     days: { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday' },

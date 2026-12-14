@@ -326,6 +326,7 @@ Each requirement has an ID (module prefix + number), a priority and acceptance c
 | PRT-10 | P0 | Mobile-friendly layout | All P0 pages usable at 375 px width with no horizontal scroll |
 | PRT-11 | P1 | Admin audit log | Admin actions (user, room, section, form changes) recorded with actor, action, target, time. Feedback content is never logged |
 | PRT-12 | P0 | Admin setup checklist | Admin dashboard shows 5 steps (current term, users, rooms and courses, timetable, feedback forms), each ticked from live counts with a link to the page that does it; hidden once all are done. Uses existing /dashboard and /terms data |
+| PRT-13 | P1 | Unread announcements | An announcement is read once the user opens it; their own posts are always read. The list, the dashboard and the menu show which are new, with a count. Editing does not make it unread again |
 
 ### 5.2 Class Schedule (SCH)
 

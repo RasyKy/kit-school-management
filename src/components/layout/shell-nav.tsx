@@ -50,6 +50,15 @@ export function ShellNav({
             >
               <Icon className="size-4.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{link.label}</span>
+              {link.badge ? (
+                <span
+                  className="ml-auto rounded-full bg-primary px-2 text-xs font-medium text-primary-foreground tabular-nums"
+                  data-testid="shell-nav-badge"
+                >
+                  {link.badge > 99 ? '99+' : link.badge}
+                  <span className="sr-only"> {t.unreadBadge}</span>
+                </span>
+              ) : null}
             </Link>
           </li>
         );
