@@ -207,3 +207,39 @@ export async function latestAnnouncementsFor(
   );
   return data.slice(0, limit);
 }
+
+export type PostingOptions = {
+  /** Audiences this viewer may post to, in the order the form lists them. Empty = may not post. */
+  audiences: AnnouncementAudience[];
+  cohorts: { id: string; name: string }[];
+  sections: { id: string; name: string }[];
+};
+
+/**
+ * What the "new announcement" form offers (PRT-06). Whoever holds `announcements.post_all` may use
+ * every audience; a teacher gets only the classes they teach. Reading Cohort and Section is allowed
+ * (shared tables); the real checks stay in `createAnnouncement`.
+ */
+export async function postingOptionsFor(viewer: Viewer): Promise<PostingOptions> {
+  const all = managesAll(viewer);
+  const mayPostSection = all || can(viewer.role, 'announcements.post_section');
+  if (!mayPostSection) return { audiences: [], cohorts: [], sections: [] };
+
+  const [cohorts, sections] = await Promise.all([
+    all ? db.cohort.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }) : [],
+    db.section.findMany({
+      where: all ? {} : { teacherId: viewer.userId },
+      orderBy: [{ course: { code: 'asc' } }, { label: 'asc' }],
+      take: 500,
+      select: { id: true, label: true, course: { select: { code: true, title: true } } },
+    }),
+  ]);
+  return {
+    audiences: all ? ['ALL', 'ROLE_STUDENT', 'ROLE_TEACHER', 'COHORT', 'SECTION'] : ['SECTION'],
+    cohorts,
+    sections: sections.map((s) => ({
+      id: s.id,
+      name: `${s.course.code} ${s.course.title} (${s.label})`,
+    })),
+  };
+}
