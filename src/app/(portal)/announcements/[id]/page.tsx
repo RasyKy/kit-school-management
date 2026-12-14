@@ -11,7 +11,8 @@ import { getValidSession } from '@/lib/session';
 import { formatDateTime } from '@/modules/portal/format';
 import { Markdown } from '@/modules/portal/markdown-view';
 import { messages } from '@/modules/portal/messages';
-import { getAnnouncement } from '@/modules/portal/service';
+import { canManage, getAnnouncement } from '@/modules/portal/service';
+import { DeleteAnnouncementButton } from './delete-button';
 
 const t = messages.announcements;
 export const metadata: Metadata = { title: t.listTitle };
@@ -52,6 +53,18 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
           </p>
         </header>
         <Markdown source={item.body} />
+        {canManage(session, item) ? (
+          <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+            <Link
+              href={`/announcements/${item.id}/edit`}
+              className={buttonVariants({ variant: 'outline' })}
+              data-testid="announcement-edit"
+            >
+              {t.edit}
+            </Link>
+            <DeleteAnnouncementButton id={item.id} />
+          </div>
+        ) : null}
       </article>
     </main>
   );

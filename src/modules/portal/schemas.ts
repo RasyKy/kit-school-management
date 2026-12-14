@@ -64,6 +64,40 @@ export const createAnnouncementSchema = z
 
 export type CreateAnnouncementInput = z.infer<typeof createAnnouncementSchema>;
 
+/**
+ * PATCH /announcements/{id} (docs/openapi.yaml AnnouncementUpdate): send only what changes, at least
+ * one field. A batch or class can only change together with `audience`, so the pair is always
+ * checked as a whole (the same rule as create). `null` clears the expiry.
+ */
+export const updateAnnouncementSchema = z
+  .object({
+    title: titleField.optional(),
+    body: bodyField.optional(),
+    audience: audienceField.optional(),
+    cohortId: idField.nullable().optional(),
+    sectionId: idField.nullable().optional(),
+    pinned: z.boolean().optional(),
+    expiresAt: expiresField.nullable().optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (Object.keys(value).length === 0) {
+      ctx.addIssue({ code: 'custom', path: [], message: t.updateEmpty });
+      return;
+    }
+    if (value.audience) {
+      checkAudienceTarget({ ...value, audience: value.audience }, ctx);
+    } else {
+      for (const field of ['cohortId', 'sectionId'] as const) {
+        if (value[field] !== undefined) {
+          ctx.addIssue({ code: 'custom', path: [field], message: t.targetNeedsAudience });
+        }
+      }
+    }
+  });
+
+export type UpdateAnnouncementInput = z.infer<typeof updateAnnouncementSchema>;
+
 /** GET /announcements query string. */
 export const listAnnouncementsQuerySchema = z
   .object({
