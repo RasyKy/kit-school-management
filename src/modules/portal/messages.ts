@@ -25,7 +25,7 @@ export const messages = {
     pinned: 'Pinned',
     today: (date: string) => `Today, ${date}`,
     todayClasses: 'Today’s classes',
-    room: (code: string) => `Room ${code}`,
+    roomWord: 'Room',
     noClassesStudent: 'No classes today',
     noClassesTeacher: 'You are not teaching today',
     noClassesHint: 'Enjoy the free time. Your full timetable has the rest of the week.',

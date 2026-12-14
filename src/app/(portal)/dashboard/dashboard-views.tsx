@@ -158,12 +158,19 @@ function SectionEmpty({ title, description }: { title: string; description?: str
   return <EmptyState title={title} description={description} className="border-none py-8" />;
 }
 
+/**
+ * Today's classes as small cards: time and room on one line, the course, and one line about the
+ * "other side" of the class. A student sees the teacher; a teacher sees the group (section), never
+ * their own name. Each line has to earn its place.
+ */
 function TodayClasses({
   classes,
   emptyTitle,
+  audience,
 }: {
   classes: Student['todayClasses'];
   emptyTitle: string;
+  audience: 'student' | 'teacher';
 }) {
   return (
     <Section
@@ -183,23 +190,26 @@ function TodayClasses({
           {classes.map((entry) => (
             <li
               key={entry.sessionId}
-              className="space-y-3 rounded-xl border bg-card p-5 transition-colors hover:border-primary/30"
+              className="space-y-2.5 rounded-xl border bg-card p-5 transition-colors hover:border-primary/30"
               data-testid="dashboard-class"
             >
-              <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
-                <ClockIcon className="size-4" aria-hidden="true" />
-                {entry.start} – {entry.end}
-              </p>
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <p className="flex items-center gap-1.5 font-medium text-primary">
+                  <ClockIcon className="size-4" aria-hidden="true" />
+                  {entry.start} – {entry.end}
+                </p>
+                <p className="flex items-center gap-1 text-muted-foreground">
+                  <MapPinIcon className="size-3.5" aria-hidden="true" />
+                  <span className="sr-only">{t.roomWord}</span>
+                  {entry.room.code}
+                </p>
+              </div>
               <div>
                 <p className="truncate font-semibold">{entry.course.title}</p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {entry.section.code} · {entry.teacher.name}
+                  {audience === 'student' ? entry.teacher.name : entry.section.code}
                 </p>
               </div>
-              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <MapPinIcon className="size-4" aria-hidden="true" />
-                {t.room(entry.room.code)}
-              </p>
             </li>
           ))}
         </ol>
@@ -271,7 +281,11 @@ function LatestAnnouncements({
 export function StudentDashboard({ data }: { data: Student }) {
   return (
     <div className="space-y-12">
-      <TodayClasses classes={data.todayClasses} emptyTitle={t.noClassesStudent} />
+      <TodayClasses
+        classes={data.todayClasses}
+        emptyTitle={t.noClassesStudent}
+        audience="student"
+      />
       <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-2">
         <Section
           title={t.pendingForms}
@@ -319,7 +333,11 @@ export function StudentDashboard({ data }: { data: Student }) {
 export function TeacherDashboard({ data }: { data: Teacher }) {
   return (
     <div className="space-y-12">
-      <TodayClasses classes={data.todayClasses} emptyTitle={t.noClassesTeacher} />
+      <TodayClasses
+        classes={data.todayClasses}
+        emptyTitle={t.noClassesTeacher}
+        audience="teacher"
+      />
       <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-2">
         {data.feedbackStatus ? (
           <Section
