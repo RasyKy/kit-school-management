@@ -5,6 +5,17 @@ export const messages = {
     users: 'Users',
     timetableImport: 'Timetable import',
   },
+  brand: {
+    school: 'Kirirom Institute of Technology',
+    copyright: '© Kirirom Institute of Technology',
+    product: 'KIT School System',
+    headline: 'Your timetable, school news and class feedback in one place.',
+    points: [
+      'See today’s classes at a glance',
+      'Never miss an announcement',
+      'Give anonymous feedback',
+    ],
+  },
   auth: {
     loginTitle: 'Sign in',
     loginDescription: 'Use your KIT email and password.',

@@ -5,7 +5,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted-foreground: var(--brand-muted-foreground);
+  --color-gold: var(--gold);
+  --color-gold-foreground: var(--gold-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -51,85 +56,124 @@
 }
 
 /*
- * KIT design tokens. Names follow shadcn/ui so every component keeps working; the values are ours.
- * Rules and the full list: docs/design/DESIGN.md. Text pairs are checked against WCAG AA
- * (4.5:1) and UI edges against 3:1 by tests/design-contrast.test.ts, for light and dark.
- * Change a value here, run `npm test`, and the contrast test tells you if it still passes.
+ * KIT design tokens, taken from the school logo: KIT green #025E51 = oklch(0.432 0.078 179) and
+ * KIT gold #D6B544 = oklch(0.782 0.134 93), on a warm ivory page. Names follow shadcn/ui so every
+ * component keeps working. `brand` is the deep green surface (sidebar, welcome band) and `gold` the
+ * accent on it. Rules: docs/design/DESIGN.md. Text pairs are checked against WCAG AA (4.5:1) and UI
+ * edges against 3:1 by tests/design-contrast.test.ts, for light and dark. Change a value here, run
+ * `npm test`, and the contrast test tells you if it still passes.
  */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.205 0 0);
+  --background: oklch(0.982 0.007 95);
+  --foreground: oklch(0.23 0.03 185);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.205 0 0);
+  --card-foreground: oklch(0.23 0.03 185);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.205 0 0);
-  --primary: oklch(0.42 0.15 258);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.96 0.01 258);
-  --secondary-foreground: oklch(0.25 0.04 258);
-  --muted: oklch(0.965 0.005 258);
-  --muted-foreground: oklch(0.47 0.02 258);
-  --accent: oklch(0.955 0.02 258);
-  --accent-foreground: oklch(0.27 0.06 258);
-  --destructive: oklch(0.5 0.2 27);
-  --success: oklch(0.45 0.12 152);
-  --warning: oklch(0.48 0.12 70);
-  --info: oklch(0.46 0.12 235);
-  --border: oklch(0.91 0.005 258);
-  --input: oklch(0.62 0.01 258);
-  --ring: oklch(0.55 0.15 258);
-  --chart-1: oklch(0.55 0.15 258);
-  --chart-2: oklch(0.6 0.13 152);
-  --chart-3: oklch(0.65 0.14 70);
-  --chart-4: oklch(0.55 0.18 330);
-  --chart-5: oklch(0.58 0.15 200);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0.003 258);
-  --sidebar-foreground: oklch(0.205 0 0);
-  --sidebar-primary: oklch(0.42 0.15 258);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.94 0.02 258);
-  --sidebar-accent-foreground: oklch(0.27 0.06 258);
-  --sidebar-border: oklch(0.91 0.005 258);
-  --sidebar-ring: oklch(0.55 0.15 258);
+  --popover-foreground: oklch(0.23 0.03 185);
+  --primary: oklch(0.432 0.078 179);
+  --primary-foreground: oklch(0.985 0.008 95);
+  --secondary: oklch(0.945 0.022 172);
+  --secondary-foreground: oklch(0.3 0.06 180);
+  --muted: oklch(0.955 0.01 95);
+  --muted-foreground: oklch(0.47 0.025 180);
+  --accent: oklch(0.95 0.045 93);
+  --accent-foreground: oklch(0.34 0.06 75);
+  --destructive: oklch(0.48 0.19 27);
+  --success: oklch(0.45 0.1 155);
+  --warning: oklch(0.48 0.11 70);
+  --info: oklch(0.46 0.1 230);
+  --border: oklch(0.905 0.014 95);
+  --input: oklch(0.62 0.025 180);
+  --ring: oklch(0.52 0.09 179);
+  --chart-1: oklch(0.5 0.085 179);
+  --chart-2: oklch(0.7 0.13 90);
+  --chart-3: oklch(0.6 0.13 40);
+  --chart-4: oklch(0.52 0.1 255);
+  --chart-5: oklch(0.6 0.11 140);
+  --radius: 0.75rem;
+  --brand: oklch(0.3 0.055 182);
+  --brand-foreground: oklch(0.975 0.012 95);
+  --brand-muted-foreground: oklch(0.85 0.03 150);
+  --gold: oklch(0.782 0.134 93);
+  --gold-foreground: oklch(0.25 0.05 80);
+  --sidebar: oklch(0.3 0.055 182);
+  --sidebar-foreground: oklch(0.93 0.02 120);
+  --sidebar-primary: oklch(0.782 0.134 93);
+  --sidebar-primary-foreground: oklch(0.24 0.05 182);
+  --sidebar-accent: oklch(0.37 0.06 182);
+  --sidebar-accent-foreground: oklch(0.985 0.01 95);
+  --sidebar-border: oklch(0.4 0.05 182);
+  --sidebar-ring: oklch(0.782 0.134 93);
 }
 
 /* Dark values exist and are tested, but the app is light only until a theme provider is added. */
 .dark {
-  --background: oklch(0.18 0.01 258);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.23 0.012 258);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.23 0.012 258);
-  --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.72 0.12 258);
-  --primary-foreground: oklch(0.18 0.03 258);
-  --secondary: oklch(0.28 0.02 258);
-  --secondary-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.28 0.015 258);
-  --muted-foreground: oklch(0.75 0.015 258);
-  --accent: oklch(0.32 0.04 258);
-  --accent-foreground: oklch(0.97 0 0);
+  --background: oklch(0.19 0.02 185);
+  --foreground: oklch(0.96 0.01 95);
+  --card: oklch(0.235 0.025 185);
+  --card-foreground: oklch(0.96 0.01 95);
+  --popover: oklch(0.235 0.025 185);
+  --popover-foreground: oklch(0.96 0.01 95);
+  --primary: oklch(0.76 0.1 175);
+  --primary-foreground: oklch(0.2 0.04 182);
+  --secondary: oklch(0.29 0.03 182);
+  --secondary-foreground: oklch(0.96 0.01 95);
+  --muted: oklch(0.28 0.02 182);
+  --muted-foreground: oklch(0.76 0.02 150);
+  --accent: oklch(0.32 0.05 90);
+  --accent-foreground: oklch(0.96 0.02 95);
   --destructive: oklch(0.78 0.15 25);
-  --success: oklch(0.75 0.14 152);
-  --warning: oklch(0.8 0.14 80);
-  --info: oklch(0.75 0.11 235);
-  --border: oklch(0.34 0.015 258);
-  --input: oklch(0.55 0.015 258);
-  --ring: oklch(0.65 0.13 258);
-  --chart-1: oklch(0.72 0.12 258);
-  --chart-2: oklch(0.75 0.14 152);
-  --chart-3: oklch(0.8 0.14 80);
-  --chart-4: oklch(0.7 0.16 330);
-  --chart-5: oklch(0.72 0.12 200);
-  --sidebar: oklch(0.23 0.012 258);
-  --sidebar-foreground: oklch(0.97 0 0);
-  --sidebar-primary: oklch(0.72 0.12 258);
-  --sidebar-primary-foreground: oklch(0.18 0.03 258);
-  --sidebar-accent: oklch(0.32 0.04 258);
-  --sidebar-accent-foreground: oklch(0.97 0 0);
-  --sidebar-border: oklch(0.34 0.015 258);
-  --sidebar-ring: oklch(0.65 0.13 258);
+  --success: oklch(0.76 0.13 155);
+  --warning: oklch(0.82 0.13 85);
+  --info: oklch(0.76 0.1 230);
+  --border: oklch(0.34 0.025 182);
+  --input: oklch(0.56 0.025 182);
+  --ring: oklch(0.7 0.1 175);
+  --chart-1: oklch(0.74 0.1 175);
+  --chart-2: oklch(0.8 0.13 90);
+  --chart-3: oklch(0.72 0.13 40);
+  --chart-4: oklch(0.7 0.1 255);
+  --chart-5: oklch(0.75 0.12 140);
+  --brand: oklch(0.25 0.045 182);
+  --brand-foreground: oklch(0.975 0.012 95);
+  --brand-muted-foreground: oklch(0.82 0.03 150);
+  --gold: oklch(0.8 0.13 93);
+  --gold-foreground: oklch(0.25 0.05 80);
+  --sidebar: oklch(0.22 0.035 182);
+  --sidebar-foreground: oklch(0.93 0.02 120);
+  --sidebar-primary: oklch(0.8 0.13 93);
+  --sidebar-primary-foreground: oklch(0.24 0.05 182);
+  --sidebar-accent: oklch(0.3 0.045 182);
+  --sidebar-accent-foreground: oklch(0.985 0.01 95);
+  --sidebar-border: oklch(0.33 0.04 182);
+  --sidebar-ring: oklch(0.8 0.13 93);
+}
+
+/*
+ * Brand texture: a soft gold glow in one corner of a deep green surface (sidebar, welcome band).
+ * Built from the tokens above, so it follows any colour change.
+ */
+@utility kit-glow {
+  background-image:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in oklch, var(--gold) 22%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 0% 100%,
+      color-mix(in oklch, var(--primary) 45%, transparent),
+      transparent 60%
+    );
+}
+
+/* A thin gold rule under display headings. */
+@utility kit-rule {
+  background-image: linear-gradient(
+    90deg,
+    var(--gold),
+    color-mix(in oklch, var(--gold) 0%, transparent)
+  );
 }
 
 @layer base {

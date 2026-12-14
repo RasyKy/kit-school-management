@@ -60,6 +60,11 @@ describe.each(['light', 'dark'] as const)('design tokens, %s theme (NFR-10)', (t
     ['sidebar-foreground', 'sidebar'],
     ['sidebar-primary-foreground', 'sidebar-primary'],
     ['sidebar-accent-foreground', 'sidebar-accent'],
+    ['brand-foreground', 'brand'], // welcome band, phone top bar
+    ['brand-muted-foreground', 'brand'],
+    ['gold', 'brand'], // gold text and numbers on the band
+    ['gold-foreground', 'gold'], // gold badges and buttons
+    ['sidebar-foreground', 'sidebar-accent'], // menu hover
   ];
 
   for (const [fg, bg] of textPairs) {
@@ -93,6 +98,10 @@ describe.each(['light', 'dark'] as const)('design tokens, %s theme (NFR-10)', (t
   it('NFR-10 the focus ring is at least 3:1 against the page and cards', () => {
     expect(contrast(solid('ring'), solid('background'))).toBeGreaterThanOrEqual(AA_UI);
     expect(contrast(solid('ring'), solid('card'))).toBeGreaterThanOrEqual(AA_UI);
+  });
+
+  it('NFR-10 the gold focus ring is at least 3:1 against the sidebar', () => {
+    expect(contrast(solid('sidebar-ring'), solid('sidebar'))).toBeGreaterThanOrEqual(AA_UI);
   });
 
   it('NFR-10 input borders are at least 3:1 against the page and cards', () => {

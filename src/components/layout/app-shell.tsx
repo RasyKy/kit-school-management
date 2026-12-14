@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { MenuIcon } from 'lucide-react';
+import { LogOutIcon, MenuIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/sheet';
 import { messages } from '@/modules/portal/messages';
 import type { ShellLink } from './active-href';
+import { BrandMark } from './brand-mark';
 import { ShellNav } from './shell-nav';
 
 const t = messages.shell;
@@ -29,17 +30,36 @@ type Props = {
 export function AppShell({ links, userName, children }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const initials = userName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+
   const account = (
     <div className="space-y-2 border-t border-sidebar-border pt-4 text-sm">
-      <p className="px-3 text-muted-foreground">
-        {t.signedInAs} <span className="font-medium text-sidebar-foreground">{userName}</span>
-      </p>
+      <div className="flex items-center gap-3 px-2">
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold font-semibold text-gold-foreground"
+        >
+          {initials}
+        </span>
+        <p className="min-w-0 leading-tight">
+          <span className="block text-xs text-sidebar-foreground">{t.signedInAs}</span>
+          <span className="block truncate font-medium text-sidebar-accent-foreground">
+            {userName}
+          </span>
+        </p>
+      </div>
       <Link
         href="/logout"
         prefetch={false}
-        className="block rounded-md px-3 py-2 text-sidebar-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        className="flex items-center gap-2 rounded-md px-3 py-2 text-sidebar-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         data-testid="shell-sign-out"
       >
+        <LogOutIcon className="size-4" aria-hidden="true" />
         {t.signOut}
       </Link>
     </div>
@@ -56,7 +76,7 @@ export function AppShell({ links, userName, children }: Props) {
 
       {/* Phone and tablet: top bar and menu sheet. */}
       <header
-        className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4 lg:hidden"
+        className="sticky top-0 z-40 flex h-16 items-center gap-3 bg-brand kit-glow px-4 text-brand-foreground shadow-sm lg:hidden"
         data-testid="shell-topbar"
       >
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -64,8 +84,9 @@ export function AppShell({ links, userName, children }: Props) {
             render={
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="icon"
+                className="text-brand-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring"
                 aria-label={t.openMenu}
                 data-testid="shell-menu-button"
               />
@@ -75,12 +96,13 @@ export function AppShell({ links, userName, children }: Props) {
           </SheetTrigger>
           <SheetContent
             side="left"
-            className="bg-sidebar text-sidebar-foreground"
+            className="bg-sidebar kit-glow text-sidebar-foreground"
             data-testid="shell-menu"
           >
             <SheetHeader>
-              <SheetTitle>{t.menuTitle}</SheetTitle>
-              <SheetDescription>{t.menuDescription}</SheetDescription>
+              <BrandMark />
+              <SheetTitle className="sr-only">{t.menuTitle}</SheetTitle>
+              <SheetDescription className="sr-only">{t.menuDescription}</SheetDescription>
             </SheetHeader>
             <div className="flex flex-1 flex-col justify-between gap-6 overflow-y-auto px-4 pb-4">
               <ShellNav links={links} onNavigate={() => setMenuOpen(false)} />
@@ -88,22 +110,22 @@ export function AppShell({ links, userName, children }: Props) {
             </div>
           </SheetContent>
         </Sheet>
-        <span className="font-semibold">{t.appName}</span>
+        <BrandMark size="sm" />
       </header>
 
       {/* From lg: fixed sidebar. */}
       <aside
-        className="fixed inset-y-0 left-0 hidden w-64 flex-col justify-between gap-6 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground lg:flex"
+        className="fixed inset-y-0 left-0 hidden w-72 flex-col justify-between gap-6 overflow-y-auto bg-sidebar kit-glow p-5 text-sidebar-foreground lg:flex"
         data-testid="shell-sidebar"
       >
-        <div className="space-y-6">
-          <p className="px-3 text-lg font-semibold">{t.appName}</p>
+        <div className="space-y-8">
+          <BrandMark className="px-1 pt-1" />
           <ShellNav links={links} />
         </div>
         {account}
       </aside>
 
-      <div id="main-content" tabIndex={-1} className="outline-none lg:pl-64">
+      <div id="main-content" tabIndex={-1} className="outline-none lg:pl-72">
         {children}
       </div>
     </div>

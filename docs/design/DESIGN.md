@@ -33,8 +33,12 @@ Use theme tokens only: `bg-primary`, `text-muted-foreground`, `border-input`. Ne
 | `border` | Decorative lines and dividers |
 | `input` | Borders of inputs and selects (darker than `border` so the control is visible, 3:1) |
 | `ring` | Focus ring (3:1 against the page) |
-| `sidebar*` | The app shell navigation (D-01) |
+| `sidebar*` | The app shell navigation (D-01): deep KIT green, the current page in gold |
+| `brand` / `brand-foreground` / `brand-muted-foreground` | Deep KIT green surfaces: the dashboard welcome band, the login panel, the phone top bar |
+| `gold` / `gold-foreground` | KIT gold accents: pinned badges, avatar, big numbers on `brand`. Gold text only on `brand`, never on the page or a card (too light) |
 | `chart-1` to `chart-5` | Fills in the timetable grid and charts. Never put text directly on them: use `bg-chart-1/15` with `text-foreground`. |
+
+**KIT brand.** The palette comes from the school logo (`public/kit-logo.png`): KIT green `#025E51` is `primary`, KIT gold `#D6B544` is `gold`, on a warm ivory page. Two utilities in `globals.css` add texture to `brand` and `sidebar` surfaces: `kit-glow` (soft gold and green light in the corners) and `kit-rule` (the short gold line under display headings). They are not named `bg-*` on purpose: `cn()` would otherwise drop the background colour next to them.
 
 Tints: write `bg-success/10 text-success`. The 10% tint is contrast-tested for `destructive`, `success`, `warning` and `info`. Do not use other opacities for text backgrounds.
 
@@ -42,10 +46,11 @@ Tints: write `bg-success/10 text-success`. The 10% tint is contrast-tested for `
 
 ### Type, space, shape
 
-- Font: Geist (loaded in the root layout). Do not add fonts.
-- Scale: page title `text-2xl font-semibold tracking-tight` (one `h1` per page); section title `text-lg font-semibold` (`h2`); body `text-base`; tables, helper text and buttons `text-sm`; captions `text-xs`. Do not skip heading levels.
+- Fonts (loaded in the root layout with `next/font`, no package): Geist for text, Fraunces (`font-heading`) for page titles, card titles, greetings and big numbers. Do not add more fonts.
+- Scale: page title `font-heading text-3xl font-semibold tracking-tight` with a `kit-rule` under it (`PageHeader` does both; one `h1` per page); section title `text-lg font-semibold` (`h2`); body `text-base`; tables, helper text and buttons `text-sm`; captions `text-xs`. Do not skip heading levels.
 - Spacing is Tailwind's 4 px scale. Gaps inside a form or card: `gap-4`. Between page sections: `space-y-6`. Page padding: `p-4`, `sm:p-6`.
-- Shape: `rounded-lg` for cards and panels; components bring their own radius. No custom shadows or animations; use the ones in `src/components/ui`.
+- Shape: `rounded-xl` for cards and panels (radius 0.75rem); components bring their own radius. Shadows: `shadow-sm`, and `shadow-lg` only on the welcome band.
+- Motion: panels may fade in on load with `animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-500 motion-reduce:animate-none` and `delay-100` to `delay-300` (see `dashboard-views.tsx`). Always include `motion-reduce:animate-none`. Nothing else moves.
 - Breakpoints are Tailwind's defaults (`sm` 640, `md` 768, `lg` 1024). Design for 375 and 1440, check 768 once.
 
 ## 3. Page anatomy
@@ -162,8 +167,8 @@ Main actions, form fields, tables and state blocks carry a `data-testid`, kebab-
 
 ## 9. Do not
 
-- No hex colours, no arbitrary Tailwind values, no inline `style` for colour or size.
-- No new colours, fonts, shadows or animations. Ask A.
+- No hex colours, no arbitrary Tailwind values, no inline `style` for colour or size. One exception: a width that comes from data, such as a progress bar's `width: 42%`.
+- No new colours, fonts, shadows or animations beyond the ones above. Ask A.
 - No editing files in `src/components/ui`.
 - No `div` or `span` with `onClick`: use `Button` or a link.
 - No `dangerouslySetInnerHTML`. Announcement Markdown is rendered through a sanitiser (D-05).
