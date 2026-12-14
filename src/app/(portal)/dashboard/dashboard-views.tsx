@@ -116,7 +116,7 @@ function Section({
   const headingId = `${testId}-heading`;
   return (
     <section
-      className={cn('flex flex-col gap-3', reveal(step), className)}
+      className={cn('flex flex-col gap-4', reveal(step), className)}
       data-testid={testId}
       aria-labelledby={headingId}
     >
@@ -179,11 +179,11 @@ function TodayClasses({
           <SectionEmpty title={emptyTitle} description={t.noClassesHint} />
         </ListBox>
       ) : (
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {classes.map((entry) => (
             <li
               key={entry.sessionId}
-              className="space-y-2 rounded-xl border bg-card p-4 transition-colors hover:border-primary/30"
+              className="space-y-3 rounded-xl border bg-card p-5 transition-colors hover:border-primary/30"
               data-testid="dashboard-class"
             >
               <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
@@ -234,7 +234,7 @@ function LatestAnnouncements({
             {items.map((item) => (
               <li
                 key={item.id}
-                className="space-y-1 px-5 py-4"
+                className="space-y-1.5 px-6 py-5"
                 data-testid="dashboard-announcement"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -270,9 +270,9 @@ function LatestAnnouncements({
 
 export function StudentDashboard({ data }: { data: Student }) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       <TodayClasses classes={data.todayClasses} emptyTitle={t.noClassesStudent} />
-      <div className="grid items-start gap-8 lg:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-2">
         <Section
           title={t.pendingForms}
           count={data.pendingForms.length}
@@ -281,7 +281,7 @@ export function StudentDashboard({ data }: { data: Student }) {
           step={2}
         >
           <ListBox>
-            <p className="border-b px-5 py-3 text-sm text-muted-foreground">{t.pendingFormsHint}</p>
+            <p className="border-b px-6 py-4 text-sm text-muted-foreground">{t.pendingFormsHint}</p>
             {data.pendingForms.length === 0 ? (
               <SectionEmpty title={t.noPendingForms} />
             ) : (
@@ -289,7 +289,7 @@ export function StudentDashboard({ data }: { data: Student }) {
                 {data.pendingForms.map((form) => (
                   <li
                     key={form.id}
-                    className="flex items-center justify-between gap-4 px-5 py-4"
+                    className="flex items-center justify-between gap-4 px-6 py-5"
                     data-testid="dashboard-form"
                   >
                     <div className="min-w-0">
@@ -318,9 +318,9 @@ export function StudentDashboard({ data }: { data: Student }) {
 
 export function TeacherDashboard({ data }: { data: Teacher }) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       <TodayClasses classes={data.todayClasses} emptyTitle={t.noClassesTeacher} />
-      <div className="grid items-start gap-8 lg:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-2">
         {data.feedbackStatus ? (
           <Section
             title={t.feedbackStatus}
@@ -341,7 +341,7 @@ export function TeacherDashboard({ data }: { data: Teacher }) {
                     return (
                       <li
                         key={form.id}
-                        className="space-y-2 px-5 py-4"
+                        className="space-y-2.5 px-6 py-5"
                         data-testid="dashboard-feedback-row"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -400,7 +400,7 @@ function Stat({
 }) {
   const warn = alert === true && value > 0;
   return (
-    <Card className="gap-2 px-5 py-5" data-testid={testId}>
+    <Card className="gap-2.5 px-6 py-6" data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{label}</p>
         <Icon
@@ -427,7 +427,7 @@ function Shortcut({ href, label, icon: Icon }: { href: string; label: string; ic
   return (
     <Link
       href={href}
-      className="group flex items-center gap-3 rounded-xl border bg-card p-4 text-sm font-medium transition-colors outline-none hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex items-center gap-3 rounded-xl border bg-card p-5 text-sm font-medium transition-colors outline-none hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex size-9 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
         <Icon className="size-4.5" aria-hidden="true" />
@@ -443,15 +443,15 @@ function Shortcut({ href, label, icon: Icon }: { href: string; label: string; ic
 
 export function AdminDashboard({ data }: { data: Admin }) {
   return (
-    <div className="space-y-8">
-      <section aria-labelledby="dashboard-overview" className={cn('space-y-3', reveal(1))}>
+    <div className="space-y-12">
+      <section aria-labelledby="dashboard-overview" className={cn('space-y-4', reveal(1))}>
         <div className="flex items-center gap-2 px-1 text-muted-foreground">
           <LayoutGridIcon className="size-4" aria-hidden="true" />
           <h2 id="dashboard-overview" className="text-sm font-medium">
             {t.adminOverview}
           </h2>
         </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-5 lg:grid-cols-3">
           <Stat
             label={t.conflicts}
             value={data.conflictCount}
@@ -492,14 +492,14 @@ export function AdminDashboard({ data }: { data: Admin }) {
           />
         </div>
       </section>
-      <section aria-labelledby="dashboard-shortcuts" className={cn('space-y-3', reveal(2))}>
+      <section aria-labelledby="dashboard-shortcuts" className={cn('space-y-4', reveal(2))}>
         <div className="flex items-center gap-2 px-1 text-muted-foreground">
           <ZapIcon className="size-4" aria-hidden="true" />
           <h2 id="dashboard-shortcuts" className="text-sm font-medium">
             {t.shortcuts}
           </h2>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-3">
           <Shortcut href="/admin/users" label={t.manageUsers} icon={UsersIcon} />
           <Shortcut href="/admin/conflicts" label={t.conflictsAction} icon={TriangleAlertIcon} />
           <Shortcut href="/admin/feedback" label={t.manageForms} icon={ClipboardListIcon} />

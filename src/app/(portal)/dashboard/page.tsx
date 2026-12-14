@@ -49,7 +49,7 @@ export default async function DashboardPage() {
   }).format(new Date(`${todayInPhnomPenh(now)}T12:00:00+07:00`));
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+    <main className="mx-auto w-full max-w-5xl space-y-10 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
       <WelcomeBand
         greeting={t.greeting(partOfDay(now), firstName)}
         date={date}
