@@ -9,10 +9,12 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { can } from '@/lib/rbac';
+import { cn } from '@/lib/utils';
 import { getValidSession } from '@/lib/session';
 import { formatDateTime } from '@/modules/portal/format';
 import { previewText } from '@/modules/portal/markdown';
 import { messages } from '@/modules/portal/messages';
+import { UnreadDot } from '@/modules/portal/unread-dot';
 import { listAnnouncementsQuerySchema } from '@/modules/portal/schemas';
 import { listAnnouncements } from '@/modules/portal/service';
 
@@ -64,6 +66,7 @@ export default async function AnnouncementsPage({
               <Card>
                 <CardHeader>
                   <CardTitle className="flex flex-wrap items-center gap-2">
+                    {item.read ? null : <UnreadDot />}
                     {item.pinned ? (
                       <Badge variant="secondary">
                         <PinIcon aria-hidden="true" />
@@ -72,7 +75,7 @@ export default async function AnnouncementsPage({
                     ) : null}
                     <Link
                       href={`/announcements/${item.id}`}
-                      className="hover:underline"
+                      className={cn('hover:underline', item.read ? 'font-normal' : 'font-semibold')}
                       data-testid="announcement-link"
                     >
                       {item.title}

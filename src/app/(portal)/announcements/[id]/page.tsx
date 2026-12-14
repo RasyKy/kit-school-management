@@ -13,6 +13,7 @@ import { Markdown } from '@/modules/portal/markdown-view';
 import { messages } from '@/modules/portal/messages';
 import { canManage, getAnnouncement } from '@/modules/portal/service';
 import { DeleteAnnouncementButton } from './delete-button';
+import { MarkAsRead } from './mark-as-read';
 
 const t = messages.announcements;
 export const metadata: Metadata = { title: t.listTitle };
@@ -35,6 +36,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
       <Link href="/announcements" className={buttonVariants({ variant: 'ghost' })}>
         {t.back}
       </Link>
+      <MarkAsRead id={item.id} read={item.read} />
       <article className="space-y-4" data-testid="announcement-detail">
         <header className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">

@@ -43,6 +43,17 @@ function adminRank(href: string): number {
   return index === -1 ? ADMIN_ORDER.length : index;
 }
 
+/** Puts counts next to menu links, keyed by href (for example the unread announcements). */
+export function withBadges(
+  links: readonly ShellLink[],
+  counts: Readonly<Record<string, number>>,
+): ShellLink[] {
+  return links.map((link) => {
+    const badge = counts[link.href];
+    return badge ? { ...link, badge } : link;
+  });
+}
+
 /** The links this role may see, in menu order, without duplicates: everyday pages, then admin. */
 export function buildNav(role: Role, items: readonly NavItem[] = ALL_ITEMS): ShellLink[] {
   const seen = new Set<string>();

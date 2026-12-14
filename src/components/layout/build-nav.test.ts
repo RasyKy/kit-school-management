@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activeHref } from './active-href';
-import { buildNav } from './build-nav';
+import { buildNav, withBadges } from './build-nav';
 
 const hrefs = (role: Parameters<typeof buildNav>[0]) => buildNav(role).map((l) => l.href);
 
@@ -74,5 +74,24 @@ describe('activeHref (NFR-10)', () => {
   it('NFR-10 does not match a different page that only starts with the same letters', () => {
     expect(activeHref('/schedule-old', links)).toBeNull();
     expect(activeHref('/dashboard', links)).toBeNull();
+  });
+});
+
+describe('withBadges (PRT-13)', () => {
+  const links = [
+    { href: '/dashboard', label: 'Home', admin: false },
+    { href: '/announcements', label: 'Announcements', admin: false },
+  ];
+
+  it('PRT-13 puts the unread count on the announcements link only', () => {
+    expect(withBadges(links, { '/announcements': 3 })).toEqual([
+      { href: '/dashboard', label: 'Home', admin: false },
+      { href: '/announcements', label: 'Announcements', admin: false, badge: 3 },
+    ]);
+  });
+
+  it('PRT-13 shows no badge for zero or for a link without a count', () => {
+    expect(withBadges(links, { '/announcements': 0 })).toEqual(links);
+    expect(withBadges(links, {})).toEqual(links);
   });
 });

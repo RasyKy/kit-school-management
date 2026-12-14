@@ -33,23 +33,32 @@ const ROLE_AUDIENCE: Partial<Record<Role, AnnouncementAudience>> = {
 /** Whoever can post to everyone (an admin, or an academic clerk) also reads and manages everything. */
 const managesAll = (viewer: Viewer) => can(viewer.role, 'announcements.post_all');
 
-const announcementSelect = {
-  id: true,
-  title: true,
-  body: true,
-  audience: true,
-  cohortId: true,
-  sectionId: true,
-  pinned: true,
-  publishedAt: true,
-  expiresAt: true,
-  authorId: true,
-  author: { select: { id: true, name: true } },
-} satisfies Prisma.AnnouncementSelect;
+/**
+ * What to read for an announcement, including whether `userId` has opened it (PRT-13): at most one
+ * row of that user's own, never anybody else's.
+ */
+const announcementSelectFor = (userId: string) =>
+  ({
+    id: true,
+    title: true,
+    body: true,
+    audience: true,
+    cohortId: true,
+    sectionId: true,
+    pinned: true,
+    publishedAt: true,
+    expiresAt: true,
+    authorId: true,
+    author: { select: { id: true, name: true } },
+    reads: { where: { userId }, select: { userId: true }, take: 1 },
+  }) satisfies Prisma.AnnouncementSelect;
 
-type AnnouncementRow = Prisma.AnnouncementGetPayload<{ select: typeof announcementSelect }>;
+type AnnouncementRow = Prisma.AnnouncementGetPayload<{
+  select: ReturnType<typeof announcementSelectFor>;
+}>;
 
-function toDto(row: AnnouncementRow): AnnouncementDto {
+/** PRT-13: read once opened; the author's own announcements are always read. */
+function toDto(row: AnnouncementRow, viewerId: string): AnnouncementDto {
   return {
     id: row.id,
     title: row.title,
@@ -61,7 +70,18 @@ function toDto(row: AnnouncementRow): AnnouncementDto {
     publishedAt: row.publishedAt.toISOString(),
     expiresAt: row.expiresAt?.toISOString() ?? null,
     author: { id: row.author.id, name: row.author.name },
+    read: row.authorId === viewerId || row.reads.length > 0,
   };
+}
+
+/** Expired announcements stay readable for their author and for whoever manages all of them. */
+function readableNow(
+  viewer: Viewer,
+  row: { authorId: string; expiresAt: Date | null },
+  now: Date,
+): boolean {
+  const expired = row.expiresAt != null && row.expiresAt <= now;
+  return !expired || managesAll(viewer) || row.authorId === viewer.userId;
 }
 
 /** Not expired: no expiry, or the expiry is still ahead. */
@@ -121,11 +141,16 @@ export async function listAnnouncements(
       orderBy: newestFirst,
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
-      select: announcementSelect,
+      select: announcementSelectFor(viewer.userId),
     }),
     db.announcement.count({ where }),
   ]);
-  return { data: rows.map(toDto), page: query.page, pageSize: query.pageSize, total };
+  return {
+    data: rows.map((row) => toDto(row, viewer.userId)),
+    page: query.page,
+    pageSize: query.pageSize,
+    total,
+  };
 }
 
 /**
@@ -140,12 +165,53 @@ export async function getAnnouncement(
 ): Promise<AnnouncementDto> {
   const row = await db.announcement.findFirst({
     where: { AND: [{ id }, visibleTo(viewer)] },
-    select: announcementSelect,
+    select: announcementSelectFor(viewer.userId),
   });
-  const expired = row?.expiresAt != null && row.expiresAt <= now;
-  const mayReadExpired = row !== null && (managesAll(viewer) || row.authorId === viewer.userId);
-  if (!row || (expired && !mayReadExpired)) throw new ApiError('NOT_FOUND', t.notFound);
-  return toDto(row);
+  if (!row || !readableNow(viewer, row, now)) throw new ApiError('NOT_FOUND', t.notFound);
+  return toDto(row, viewer.userId);
+}
+
+/**
+ * POST /announcements/{id}/read (PRT-13): the viewer opened it. Same visibility as reading it, so
+ * 404 for one they cannot see. Safe to repeat. The author's own announcement needs no row.
+ */
+export async function markAnnouncementRead(
+  viewer: Viewer,
+  id: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const row = await db.announcement.findFirst({
+    where: { AND: [{ id }, visibleTo(viewer)] },
+    select: { authorId: true, expiresAt: true },
+  });
+  if (!row || !readableNow(viewer, row, now)) throw new ApiError('NOT_FOUND', t.notFound);
+  if (row.authorId === viewer.userId) return;
+  // INSERT ... ON CONFLICT DO NOTHING: two requests at the same moment (a double click, two tabs)
+  // must both succeed. An upsert is not atomic and would fail one of them on the primary key.
+  await db.announcementRead.createMany({
+    data: [{ announcementId: id, userId: viewer.userId }],
+    skipDuplicates: true,
+  });
+}
+
+/**
+ * How many announcements this viewer has not opened yet (PRT-13): visible, not expired, not their
+ * own. Drives the number next to "Announcements" in the menu.
+ */
+export async function countUnreadAnnouncements(
+  viewer: Viewer,
+  now: Date = new Date(),
+): Promise<number> {
+  return db.announcement.count({
+    where: {
+      AND: [
+        visibleTo(viewer),
+        notExpired(now),
+        { authorId: { not: viewer.userId } },
+        { reads: { none: { userId: viewer.userId } } },
+      ],
+    },
+  });
 }
 
 function fieldFailure(field: string, message: string, code: 'VALIDATION' | 'FORBIDDEN') {
@@ -205,10 +271,10 @@ export async function createAnnouncement(
       pinned: input.pinned,
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
     },
-    select: announcementSelect,
+    select: announcementSelectFor(viewer.userId),
   });
   await audit(viewer, 'announcement.create', { type: 'Announcement', id: row.id });
-  return toDto(row);
+  return toDto(row, viewer.userId);
 }
 
 /**
@@ -218,7 +284,7 @@ export async function createAnnouncement(
 async function loadOwned(viewer: Viewer, id: string) {
   const row = await db.announcement.findFirst({
     where: { AND: [{ id }, visibleTo(viewer)] },
-    select: announcementSelect,
+    select: announcementSelectFor(viewer.userId),
   });
   if (!row) throw new ApiError('NOT_FOUND', t.notFound);
   if (!managesAll(viewer) && row.authorId !== viewer.userId) {
@@ -253,10 +319,10 @@ export async function updateAnnouncement(
           }
         : {}),
     },
-    select: announcementSelect,
+    select: announcementSelectFor(viewer.userId),
   });
   await audit(viewer, 'announcement.update', { type: 'Announcement', id });
-  return toDto(row);
+  return toDto(row, viewer.userId);
 }
 
 /** DELETE /announcements/{id}. */

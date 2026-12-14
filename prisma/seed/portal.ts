@@ -9,7 +9,7 @@ import { resolveSeedSize } from './core';
 //
 // docs/seed-plan.md, demo size (8): 1 pinned ALL, 1 expired, 1 ROLE_TEACHER, 2 COHORT, 2 SECTION,
 // 1 ROLE_STUDENT. The 2 SECTION ones need classes, which the schedule seed (B-06) creates: until
-// then they are skipped and the demo has 6.
+// then they are skipped and the demo has 6. The demo student has already read the welcome post (PRT-13).
 
 const LOAD_TOTAL = 30;
 const day = (iso: string) => new Date(`${iso}T02:00:00.000Z`);
@@ -34,7 +34,7 @@ export async function seedPortal(prisma: PrismaClient): Promise<void> {
     prisma.user.findUnique({ where: { email: 'teacher@kit.example' }, select: { id: true } }),
     prisma.user.findUnique({
       where: { email: 'student@kit.example' },
-      select: { cohortMembership: { select: { cohortId: true } } },
+      select: { id: true, cohortMembership: { select: { cohortId: true } } },
     }),
   ]);
   if (!admin || !demoTeacher) {
@@ -180,4 +180,18 @@ export async function seedPortal(prisma: PrismaClient): Promise<void> {
     );
   }
   void created;
+
+  // PRT-13: so the demo shows both states, the demo student has already opened the welcome post and
+  // has the rest to read.
+  const welcome = await prisma.announcement.findFirst({
+    where: { title: 'Welcome to the new term', authorId: admin.id },
+    select: { id: true },
+  });
+  if (welcome && demoStudent) {
+    await prisma.announcementRead.upsert({
+      where: { announcementId_userId: { announcementId: welcome.id, userId: demoStudent.id } },
+      create: { announcementId: welcome.id, userId: demoStudent.id },
+      update: {},
+    });
+  }
 }
