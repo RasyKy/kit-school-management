@@ -16,8 +16,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
+import { MoreHorizontalIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
@@ -174,73 +181,92 @@ export function UsersAdmin({
     inactive: t.statusInactive,
   };
 
+  // One quiet "..." menu per row instead of three buttons; the name itself also opens Edit.
   const actions = (user: User) => {
     const isSelf = user.id === currentUserId;
     return (
-      <div className="flex flex-wrap gap-1" role="group" aria-label={t.rowActions(user.name)}>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setFormTarget(user)}
-          data-testid="user-edit"
-        >
-          {t.edit}
-        </Button>
-        {!isSelf ? (
-          <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
             <Button
               type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setConfirm({ kind: 'reset', user })}
-              data-testid="user-reset-password"
-            >
-              {t.resetPassword}
-            </Button>
-            {user.isActive ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                onClick={() => setConfirm({ kind: 'deactivate', user })}
-                data-testid="user-deactivate"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t.rowActions(user.name)}
+              data-testid="user-actions"
+            />
+          }
+        >
+          <MoreHorizontalIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem onClick={() => setFormTarget(user)} data-testid="user-edit">
+            {t.edit}
+          </DropdownMenuItem>
+          {!isSelf ? (
+            <>
+              <DropdownMenuItem
+                onClick={() => setConfirm({ kind: 'reset', user })}
+                data-testid="user-reset-password"
               >
-                {t.deactivate}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setConfirm({ kind: 'reactivate', user })}
-                data-testid="user-reactivate"
-              >
-                {t.reactivate}
-              </Button>
-            )}
-          </>
-        ) : null}
-      </div>
+                {t.resetPassword}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {user.isActive ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setConfirm({ kind: 'deactivate', user })}
+                  data-testid="user-deactivate"
+                >
+                  {t.deactivate}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onClick={() => setConfirm({ kind: 'reactivate', user })}
+                  data-testid="user-reactivate"
+                >
+                  {t.reactivate}
+                </DropdownMenuItem>
+              )}
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
     );
   };
 
+  // A small dot and a word, not a coloured badge; the first-sign-in note is quiet grey text.
   const statusBadge = (user: User) => (
-    <div className="flex flex-wrap items-center gap-1">
-      {user.isActive ? (
-        <Badge variant="outline" className="border-transparent bg-success/10 text-success">
-          {t.statusActive}
-        </Badge>
-      ) : (
-        <Badge variant="destructive">{t.statusInactive}</Badge>
-      )}
-      {user.mustChangePassword ? (
-        <Badge variant="outline" className="border-transparent bg-warning/10 text-warning">
-          {t.mustChangeBadge}
-        </Badge>
+    <div className="space-y-0.5" data-testid="user-status">
+      <div className="flex items-center gap-2 text-sm">
+        <span
+          aria-hidden="true"
+          className={
+            user.isActive
+              ? 'size-2 shrink-0 rounded-full bg-success'
+              : 'size-2 shrink-0 rounded-full bg-muted-foreground'
+          }
+        />
+        {user.isActive ? t.statusActive : t.statusInactive}
+      </div>
+      {user.isActive && user.mustChangePassword ? (
+        <p className="text-xs text-muted-foreground">{t.mustChangeBadge}</p>
       ) : null}
     </div>
   );
+
+  const nameButton = (user: User) => (
+    <button
+      type="button"
+      onClick={() => setFormTarget(user)}
+      className="rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      data-testid="user-name"
+    >
+      {user.name}
+    </button>
+  );
+
+  const emptyCell = <span className="text-muted-foreground">{t.noValue}</span>;
 
   const cohortLabel = (user: User) =>
     user.cohortId
@@ -392,28 +418,33 @@ export function UsersAdmin({
                   <TableHead>{t.columns.studentCode}</TableHead>
                   <TableHead>{t.columns.cohort}</TableHead>
                   <TableHead>{t.columns.status}</TableHead>
-                  <TableHead>{t.columns.actions}</TableHead>
+                  <TableHead className="w-12">
+                    <span className="sr-only">{t.columns.actions}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {users.map((user) => (
-                  <TableRow key={user.id} data-testid="user-row" data-email={user.email}>
+                  <TableRow
+                    key={user.id}
+                    data-testid="user-row"
+                    data-email={user.email}
+                    className={user.isActive ? undefined : 'text-muted-foreground'}
+                  >
                     <TableCell>
-                      <div className="font-medium">
-                        {user.name}
+                      <div>
+                        {nameButton(user)}
                         {user.id === currentUserId ? (
-                          <span className="ml-2 text-xs font-normal text-muted-foreground">
-                            ({t.you})
-                          </span>
+                          <span className="ml-2 text-xs text-muted-foreground">({t.you})</span>
                         ) : null}
                       </div>
                       <div className="text-xs text-muted-foreground">{user.email}</div>
                     </TableCell>
                     <TableCell>{t.roles[user.role]}</TableCell>
-                    <TableCell>{user.studentCode ?? ''}</TableCell>
-                    <TableCell>{cohortLabel(user)}</TableCell>
+                    <TableCell>{user.studentCode ?? emptyCell}</TableCell>
+                    <TableCell>{cohortLabel(user) || emptyCell}</TableCell>
                     <TableCell>{statusBadge(user)}</TableCell>
-                    <TableCell>{actions(user)}</TableCell>
+                    <TableCell className="text-right">{actions(user)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -424,31 +455,32 @@ export function UsersAdmin({
             {users.map((user) => (
               <li
                 key={user.id}
-                className="space-y-3 rounded-lg border bg-card p-4 text-card-foreground"
+                className={
+                  user.isActive
+                    ? 'space-y-2 rounded-lg border bg-card p-4 text-card-foreground'
+                    : 'space-y-2 rounded-lg border bg-card p-4 text-muted-foreground'
+                }
                 data-testid="user-card"
                 data-email={user.email}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate font-medium">
-                      {user.name}
+                    <p className="truncate">
+                      {nameButton(user)}
                       {user.id === currentUserId ? (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          ({t.you})
-                        </span>
+                        <span className="ml-2 text-xs text-muted-foreground">({t.you})</span>
                       ) : null}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                   </div>
-                  <span className="shrink-0 text-sm">{t.roles[user.role]}</span>
+                  {actions(user)}
                 </div>
-                {user.studentCode || cohortLabel(user) ? (
-                  <p className="text-sm text-muted-foreground">
-                    {[user.studentCode, cohortLabel(user)].filter(Boolean).join(' · ')}
-                  </p>
-                ) : null}
+                <p className="text-sm text-muted-foreground">
+                  {[t.roles[user.role], user.studentCode, cohortLabel(user)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
                 {statusBadge(user)}
-                {actions(user)}
               </li>
             ))}
           </ul>
