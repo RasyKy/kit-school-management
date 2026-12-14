@@ -62,7 +62,7 @@ export function WelcomeBand({
   return (
     <section
       className={cn(
-        'relative isolate overflow-hidden rounded-2xl bg-brand kit-glow p-6 text-brand-foreground shadow-lg sm:p-8',
+        'relative isolate overflow-hidden rounded-2xl bg-linear-to-br from-brand to-primary p-6 text-brand-foreground shadow-lg sm:p-8',
         reveal(0),
       )}
       data-testid="dashboard-welcome"
@@ -76,7 +76,6 @@ export function WelcomeBand({
       />
       <p className="text-sm font-medium text-gold">{date}</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{greeting}</h1>
-      <div className="mt-3 h-0.5 w-16 rounded-full kit-rule" aria-hidden="true" />
       <p className="mt-3 max-w-prose text-brand-muted-foreground">{summary}</p>
       {stats && stats.length > 0 ? (
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">

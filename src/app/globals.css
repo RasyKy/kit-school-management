@@ -174,33 +174,6 @@
   --sidebar-ring: oklch(0.8 0.13 93);
 }
 
-/*
- * Brand texture: a soft gold glow in one corner of a deep green surface (sidebar, welcome band).
- * Built from the tokens above, so it follows any colour change.
- */
-@utility kit-glow {
-  background-image:
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in oklch, var(--gold) 22%, transparent),
-      transparent 55%
-    ),
-    radial-gradient(
-      circle at 0% 100%,
-      color-mix(in oklch, var(--primary) 45%, transparent),
-      transparent 60%
-    );
-}
-
-/* A thin gold rule under display headings. */
-@utility kit-rule {
-  background-image: linear-gradient(
-    90deg,
-    var(--gold),
-    color-mix(in oklch, var(--gold) 0%, transparent)
-  );
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -19,7 +19,6 @@ export function PageHeader({ title, description, action, className }: PageHeader
     >
       <div className="min-w-0 space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-        <div className="h-0.5 w-12 rounded-full kit-rule" aria-hidden="true" />
         {description ? <p className="max-w-prose text-muted-foreground">{description}</p> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

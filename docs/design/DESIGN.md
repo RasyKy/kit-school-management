@@ -38,7 +38,7 @@ Use theme tokens only: `bg-primary`, `text-muted-foreground`, `border-input`. Ne
 | `gold` / `gold-foreground` | KIT gold accents: pinned badges, avatar, big numbers on `brand`. Gold text only on `brand`, never on the page or a card (too light) |
 | `chart-1` to `chart-5` | Fills in the timetable grid and charts. Never put text directly on them: use `bg-chart-1/15` with `text-foreground`. |
 
-**KIT brand.** The palette comes from the school logo (`public/kit-logo.png`): KIT green `#025E51` is `primary`, KIT gold `#D6B544` is `gold`, on a warm ivory page. Two utilities in `globals.css` add texture to `brand` and `sidebar` surfaces: `kit-glow` (soft gold and green light in the corners) and `kit-rule` (the short gold line under display headings). They are not named `bg-*` on purpose: `cn()` would otherwise drop the background colour next to them.
+**KIT brand.** The palette comes from the school logo (`public/kit-logo.png`): KIT green `#025E51` is `primary`, KIT gold `#D6B544` is `gold`, on a warm ivory page. Green surfaces (sidebar, phone top bar, login panel) are plain solid colours: no texture, no pattern. The only gradient is the dashboard welcome band (`bg-linear-to-br from-brand to-primary`). Headings have no underline or divider; spacing separates them from the content.
 
 Tints: write `bg-success/10 text-success`. The 10% tint is contrast-tested for `destructive`, `success`, `warning` and `info`. Do not use other opacities for text backgrounds.
 
@@ -48,7 +48,7 @@ Tints: write `bg-success/10 text-success`. The 10% tint is contrast-tested for `
 
 One typeface, a slightly larger scale than Tailwind's defaults, and generous line height. People read this app on phones between classes, often in a hurry, and many read English as a second language, so legibility comes first.
 
-**Font.** Atkinson Hyperlegible Next for everything (headings, text, numbers), loaded once in `src/app/layout.tsx` with `next/font` (self-hosted, no package). It was designed by the Braille Institute so that look-alike characters stay distinct: `I l 1`, `O 0` (the zero is slashed), `b d`. That fits what people read here all day: student IDs (`KIT26001`), room codes (`B201`), times and dates. Do not add a second font. `font-heading` is the same face; use weight and size for hierarchy, not a different family. When Khmer is added, put Noto Sans Khmer after it in the font stack (both are on Google Fonts and load the same way).
+**Font.** Inter for everything (headings, text, numbers), loaded once in `src/app/layout.tsx` with `next/font` (self-hosted, no package). A plain screen font with a normal zero and clear numerals. We tried Atkinson Hyperlegible first (more distinct look-alike characters), but its slashed zero looked odd in IDs and times, so we use Inter. Do not add a second font. `font-heading` is the same face; use weight and size for hierarchy, not a different family. When Khmer is added, put Noto Sans Khmer after it in the font stack (both are on Google Fonts and load the same way).
 
 **Scale** (set in `globals.css`, `@theme`; Tailwind classes keep their names):
 
@@ -59,7 +59,7 @@ One typeface, a slightly larger scale than Tailwind's defaults, and generous lin
 | `text-base` | 16 px | 1.65 | Body text, announcement text, descriptions |
 | `text-lg` | 18 px | 1.5 | Small section titles |
 | `text-xl` | 20 px | 1.4 | Card and panel titles (`h2`) |
-| `text-3xl` | 30 px | 1.2 | Page title (`h1`, `PageHeader`), with a `kit-rule` under it |
+| `text-3xl` | 30 px | 1.2 | Page title (`h1`, `PageHeader`) |
 | `text-4xl` | 36 px | 1.15 | Greeting on the dashboard, big numbers |
 
 **Rules.**
@@ -73,7 +73,7 @@ One typeface, a slightly larger scale than Tailwind's defaults, and generous lin
 7. **Numbers:** `tabular-nums` only where numbers sit in a column and must line up (tables, timetable). Elsewhere the proportional figures read better.
 8. **Wrapping:** headings use `text-wrap: balance` and paragraphs `text-wrap: pretty` (set globally in `globals.css`), so there are no single orphan words.
 
-Why: WCAG 2.2 SC 1.4.12 (line height 1.5, paragraph spacing 2x) and technique C21 (1.5 to 2 helps people with cognitive disabilities track lines); line-length research summarised by Baymard Institute (50 to 75 characters) and Nanavati and Bias (about 70 or fewer); all-caps reading-speed findings summarised by NN/g ("Glanceable fonts") and Stanford UIT; Braille Institute's Atkinson Hyperlegible.
+Why: WCAG 2.2 SC 1.4.12 (line height 1.5, paragraph spacing 2x) and technique C21 (1.5 to 2 helps people with cognitive disabilities track lines); line-length research summarised by Baymard Institute (50 to 75 characters) and Nanavati and Bias (about 70 or fewer); all-caps reading-speed findings summarised by NN/g ("Glanceable fonts") and Stanford UIT.
 
 ### Space and shape
 

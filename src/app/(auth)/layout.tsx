@@ -11,7 +11,7 @@ const t = messages.brand;
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="relative isolate hidden overflow-hidden bg-brand kit-glow p-12 text-brand-foreground lg:flex lg:flex-col lg:justify-between">
+      <aside className="relative isolate hidden overflow-hidden bg-brand p-12 text-brand-foreground lg:flex lg:flex-col lg:justify-between">
         <Image
           src="/kit-logo.png"
           alt=""
@@ -35,7 +35,6 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="max-w-md space-y-6">
           <p className="text-4xl leading-tight font-semibold tracking-tight">{t.headline}</p>
-          <div className="h-0.5 w-20 rounded-full kit-rule" aria-hidden="true" />
           <ul className="space-y-3 text-brand-muted-foreground">
             {t.points.map((point) => (
               <li key={point} className="flex items-center gap-3">

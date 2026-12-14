@@ -76,7 +76,7 @@ export function AppShell({ links, userName, children }: Props) {
 
       {/* Phone and tablet: top bar and menu sheet. */}
       <header
-        className="sticky top-0 z-40 flex h-16 items-center gap-3 bg-brand kit-glow px-4 text-brand-foreground shadow-sm lg:hidden"
+        className="sticky top-0 z-40 flex h-16 items-center gap-3 bg-brand px-4 text-brand-foreground shadow-sm lg:hidden"
         data-testid="shell-topbar"
       >
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -96,7 +96,7 @@ export function AppShell({ links, userName, children }: Props) {
           </SheetTrigger>
           <SheetContent
             side="left"
-            className="bg-sidebar kit-glow text-sidebar-foreground"
+            className="bg-sidebar text-sidebar-foreground"
             data-testid="shell-menu"
           >
             <SheetHeader>
@@ -115,7 +115,7 @@ export function AppShell({ links, userName, children }: Props) {
 
       {/* From lg: fixed sidebar. */}
       <aside
-        className="fixed inset-y-0 left-0 hidden w-72 flex-col justify-between gap-6 overflow-y-auto bg-sidebar kit-glow p-5 text-sidebar-foreground lg:flex"
+        className="fixed inset-y-0 left-0 hidden w-72 flex-col justify-between gap-6 overflow-y-auto bg-sidebar p-5 text-sidebar-foreground lg:flex"
         data-testid="shell-sidebar"
       >
         <div className="space-y-8">
