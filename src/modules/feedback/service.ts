@@ -8,7 +8,7 @@ import { ApiError } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
 import { audit } from '@/lib/audit';
 import { db } from '@/lib/db';
-import type { AppSession } from '@/lib/rbac';
+import { can, type AppSession } from '@/lib/rbac';
 import { getCurrentTerm } from '@/modules/schedule';
 import { DEFAULT_TEMPLATE_NAME, DEFAULT_TEMPLATE_QUESTIONS } from './default-template';
 import { formStatus } from './form-rules';
@@ -363,4 +363,96 @@ export async function listFormOptions(): Promise<FormOptions> {
       courseTitle: s.course.title,
     })),
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Student side (C-04, FBK-03, FBK-06)
+// ---------------------------------------------------------------------------------------------
+
+/** What a student may see of a form: no response or enrolment counts (openapi: "Omitted for students"). */
+function toStudentSummary(form: FormRow, now: Date): FormSummaryDto {
+  const { responseCount, enrolledCount, ...summary } = toFormSummary(form, now);
+  void responseCount;
+  void enrolledCount;
+  return summary;
+}
+
+/**
+ * FBK-03, GET /feedback/forms/pending: open forms of the student's enrolled sections that the student
+ * has not submitted yet, closing soonest first. Reads only the receipt table, never the responses.
+ */
+export async function listPendingForms(
+  studentId: string,
+  now: Date = new Date(),
+): Promise<FormSummaryDto[]> {
+  const forms = await db.feedbackForm.findMany({
+    where: {
+      opensAt: { lte: now },
+      closesAt: { gt: now },
+      section: { enrollments: { some: { studentId } } },
+      submissions: { none: { studentId } },
+    },
+    orderBy: [
+      { closesAt: 'asc' },
+      { section: { course: { code: 'asc' } } },
+      { section: { label: 'asc' } },
+    ],
+    select: formSelect,
+  });
+  return forms.map((form) => toStudentSummary(form, now));
+}
+
+/**
+ * FBK-04, FBK-06, GET /feedback/forms/{id}: a form with its questions.
+ * Allowed for feedback.manage (any form), feedback.view_own (sections I teach) and feedback.submit
+ * (sections I am enrolled in); anyone else gets 403. Students also get alreadySubmitted, and no counts.
+ */
+export async function getForm(
+  session: Pick<AppSession, 'userId' | 'role'>,
+  id: string,
+  now: Date = new Date(),
+): Promise<FormDto> {
+  const form = await db.feedbackForm.findUnique({
+    where: { id },
+    select: {
+      ...formSelect,
+      section: { select: { ...formSelect.section.select, teacherId: true } },
+      questions: {
+        orderBy: { order: 'asc' },
+        select: { id: true, order: true, type: true, text: true, required: true },
+      },
+    },
+  });
+  if (!form) throw new ApiError('NOT_FOUND', t.formNotFound);
+
+  if (
+    can(session.role, 'feedback.manage') ||
+    (can(session.role, 'feedback.view_own') && form.section.teacherId === session.userId)
+  ) {
+    return { ...toFormSummary(form, now), questions: form.questions };
+  }
+
+  if (can(session.role, 'feedback.submit')) {
+    const key = { sectionId: form.section.id, studentId: session.userId };
+    const [enrolled, receipt] = await Promise.all([
+      db.enrollment.findUnique({
+        where: { sectionId_studentId: key },
+        select: { sectionId: true },
+      }),
+      db.feedbackSubmission.findUnique({
+        where: { formId_studentId: { formId: form.id, studentId: session.userId } },
+        select: { formId: true },
+      }),
+    ]);
+    if (enrolled) {
+      return {
+        ...toStudentSummary(form, now),
+        questions: form.questions,
+        alreadySubmitted: receipt !== null,
+      };
+    }
+    throw new ApiError('FORBIDDEN', t.notEnrolled);
+  }
+
+  throw new ApiError('FORBIDDEN', t.notYourForm);
 }
