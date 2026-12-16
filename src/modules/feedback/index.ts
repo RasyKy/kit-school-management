@@ -1,58 +1,27 @@
 // PUBLIC SURFACE of the feedback module: the only file other modules may import.
 // Signatures are fixed (docs/TASKS.md "Integration points"). Changing one needs approval from every caller.
-// Day-0 stubs return fixture data and never touch the database.
+// The bodies live in service.ts (C-05); nothing here returns who answered a form.
 import type { components } from '@/lib/api/schema';
+import { countOpenFormsInTerm, listPendingForms, listTeacherFeedbackStatus } from './service';
 
 export type FeedbackFormSummary = components['schemas']['FeedbackFormSummary'];
 
 /** Per own section: responses, enrolled, and whether results may be shown yet (responseCount >= minResponsesToShow). */
 export type TeacherFeedbackStatus = FeedbackFormSummary & { resultsVisible: boolean };
 
-const STUB_SECTION = {
-  id: 'stub-section-1',
-  code: 'SE301-A',
-  courseTitle: 'Software Architecture',
-};
-
-// STUB: owner C replaces body in ticket C-05; signature is fixed
-// Open forms the student is enrolled for and has not submitted yet.
+// Open forms the student is enrolled for and has not submitted yet, closing soonest first.
 export async function getPendingForms(userId: string): Promise<FeedbackFormSummary[]> {
-  void userId;
-  return [
-    {
-      id: 'stub-form-1',
-      title: 'SE301-A class feedback',
-      section: STUB_SECTION,
-      opensAt: '2026-12-01T00:00:00.000Z',
-      closesAt: '2027-01-31T00:00:00.000Z',
-      status: 'open',
-    },
-  ];
+  return listPendingForms(userId);
 }
 
-// STUB: owner C replaces body in ticket C-05; signature is fixed
+// The teacher's forms in the current term, with response and enrolment counts.
 export async function getTeacherFeedbackStatus(
   teacherId: string,
 ): Promise<TeacherFeedbackStatus[]> {
-  void teacherId;
-  return [
-    {
-      id: 'stub-form-1',
-      title: 'SE301-A class feedback',
-      section: STUB_SECTION,
-      opensAt: '2026-12-01T00:00:00.000Z',
-      closesAt: '2027-01-31T00:00:00.000Z',
-      status: 'open',
-      responseCount: 7,
-      enrolledCount: 30,
-      minResponsesToShow: 5,
-      resultsVisible: true,
-    },
-  ];
+  return listTeacherFeedbackStatus(teacherId);
 }
 
-// STUB: owner C replaces body in ticket C-05; signature is fixed
+// Number of forms of this term that are open right now.
 export async function countOpenForms(termId: string): Promise<number> {
-  void termId;
-  return 2;
+  return countOpenFormsInTerm(termId);
 }
