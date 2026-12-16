@@ -456,3 +456,41 @@ export async function getForm(
 
   throw new ApiError('FORBIDDEN', t.notYourForm);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Dashboard (C-05, PRT-04): bodies of the public functions in index.ts
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * PRT-04: the teacher's forms in the current term, one row per form, newest window first.
+ * Counts only, never who answered. The current term is read from the shared Term table
+ * (`isCurrent`), so this works before schedule's getCurrentTerm() is real.
+ */
+export async function listTeacherFeedbackStatus(
+  teacherId: string,
+  now: Date = new Date(),
+): Promise<(FormSummaryDto & { resultsVisible: boolean })[]> {
+  const forms = await db.feedbackForm.findMany({
+    where: { section: { teacherId }, term: { isCurrent: true } },
+    orderBy: [
+      { opensAt: 'desc' },
+      { section: { course: { code: 'asc' } } },
+      { section: { label: 'asc' } },
+    ],
+    select: formSelect,
+  });
+  return forms.map((form) => ({
+    ...toFormSummary(form, now),
+    resultsVisible: form._count.responses >= form.minResponsesToShow,
+  }));
+}
+
+/** PRT-04: how many forms of this term are open right now (opensAt <= now < closesAt). */
+export async function countOpenFormsInTerm(
+  termId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  return db.feedbackForm.count({
+    where: { termId, opensAt: { lte: now }, closesAt: { gt: now } },
+  });
+}
